@@ -13,6 +13,7 @@ export interface PlanPatch {
   cogsRate?: number | null;
   prior2026?: Record<string, number>;
   pnl2026?: Record<string, number>;
+  cardOverrides?: Record<string, Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>>;
   rowOrder?: Record<string, string[]>;
   rowLabels?: Record<string, Record<string, string>>;
   rowHidden?: Record<string, string[]>;

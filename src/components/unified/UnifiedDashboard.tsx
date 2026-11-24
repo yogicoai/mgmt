@@ -266,7 +266,7 @@ export function UnifiedDashboard({
               <PnlOverview year={year} prevYear={prevYear} departments={departments} channels={activeChannels(channels, plan)} plan={plan} pnlPrior={pnlPrior} hidden={visibility.hidden} onPlanSaved={setPlan} viewer={viewer} />
             )}
             {tab === "personnel" && <PersonnelOverview year={year} departments={departments} />}
-            {deptMeta && <DeptLedgerTab key={deptMeta.code} meta={deptMeta} year={year} onSaved={onDeptSaved} prior2026Auto={prior2026[deptMeta.code] ?? 0} prior2026={plan?.prior2026?.[deptMeta.code] ?? null} viewer={viewer} />}
+            {deptMeta && <DeptLedgerTab key={deptMeta.code} meta={deptMeta} year={year} onSaved={onDeptSaved} prior2026Auto={prior2026[deptMeta.code] ?? 0} prior2026={plan?.prior2026?.[deptMeta.code] ?? null} cardOverrides={plan?.cardOverrides?.[deptMeta.code] ?? null} viewer={viewer} />}
             {tab === "backdata" && <BackdataOverview departments={departments} />}
             {settings && (
               <div className="subtabs no-print" role="tablist" aria-label="설정">

@@ -41,6 +41,7 @@ export function BudgetLedger({
   onReload,
   prior2026Auto = 0,
   prior2026 = null,
+  cardOverrides = null,
 }: {
   doc: DepartmentDoc;
   editable: boolean;
@@ -55,6 +56,7 @@ export function BudgetLedger({
   onReload?: () => Promise<unknown>; // 계정과목 순서를 바꾼 뒤 부서 문서를 다시 받기 — 주면 경영지원은 계정과목 칸을 끌어 순서를 바꿀 수 있다
   prior2026Auto?: number; // 우리 부서 2026 자동 추정(템플릿 9개월 ÷9×12)
   prior2026?: number | null; // 경영지원/팀이 입력해 저장한 2026 추정실적(없으면 자동)
+  cardOverrides?: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }> | null; // 부서 상단 카드 수정(경영지원) — 카드키 → {라벨, 값}
 }) {
   const { showTip, hideTip, notify } = useUi();
   const [query, setQuery] = useState("");
@@ -78,6 +80,51 @@ export function BudgetLedger({
     } finally {
       setSavingPrior(false);
     }
+  };
+  // 상단 카드(연간 예산·월평균·입력 계정·대비·상태) 라벨·값 수정 — 경영지원만. 비우면 자동계산/기본라벨로 복귀
+  const [editingCard, setEditingCard] = useState<string | null>(null); // 지금 수정 중인 카드 키(카드별 개별 수정)
+  const [preEditDraft, setPreEditDraft] = useState<Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>>({}); // 수정 취소 시 되돌릴 스냅샷
+  const [cardDraft, setCardDraft] = useState<Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>>(() => cardOverrides ?? {});
+  const [savingCards, setSavingCards] = useState(false);
+  const setCardField = (key: string, f: "label" | "value" | "note", val: string) => setCardDraft((d) => ({ ...d, [key]: { ...d[key], [f]: val } }));
+  const cardLabel = (key: string, def: string) => cardDraft[key]?.label?.trim() || def;
+  const cardValueOv = (key: string) => {
+    const v = cardDraft[key]?.value?.trim();
+    return v ? v : null;
+  };
+  const saveOverrides = async (draft: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>, msg: string) => {
+    setSavingCards(true);
+    try {
+      const res = await api<{ cardOverrides: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }> | null }>(`/api/departments/${doc.code}/card-overrides`, { method: "PATCH", body: JSON.stringify({ overrides: draft }) });
+      setCardDraft(res.cardOverrides ?? {});
+      notify(msg);
+      return true;
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), true);
+      return false;
+    } finally {
+      setSavingCards(false);
+    }
+  };
+  const saveCards = async () => {
+    if (await saveOverrides(cardDraft, "카드 설정을 저장했습니다.")) setEditingCard(null);
+  };
+  // 연간 예산에 합산할 계정 선택 팝업(경영지원) — 더블클릭/버튼으로 열어 체크/해제
+  const [accountPicker, setAccountPicker] = useState(false);
+  const [pickerDraft, setPickerDraft] = useState<string[]>([]);
+  const openAccountPicker = () => {
+    setPickerDraft(cardDraft["annual"]?.accounts ?? doc.accounts.filter((a) => sum(accountMonths(a)) > 0).map((a) => a.name)); // 저장된 선택 없으면 '금액 있는 계정'만 기본 체크
+    setAccountPicker(true);
+  };
+  const saveAccountPicker = async () => {
+    const all = doc.accounts.map((a) => a.name);
+    const selected = pickerDraft.filter((nm) => all.includes(nm));
+    const annual = { ...(cardDraft["annual"] ?? {}) };
+    if (selected.length === all.length) delete annual.accounts; // 전부 선택 = 기본(전 계정)
+    else annual.accounts = selected;
+    const nextDraft: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }> = { ...cardDraft, annual };
+    if (!Object.keys(annual).length) delete nextDraft.annual;
+    if (await saveOverrides(nextDraft, "연간 예산 합산 계정을 저장했습니다.")) setAccountPicker(false);
   };
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -194,71 +241,131 @@ export function BudgetLedger({
           if (file) void uploadExcel(file);
         }}
       />
-      <div className="cards cards-3col">
-        <StatCard label="연간 예산" value={money(total)} note={accounts.some((a) => a.masked) ? `${doc.name} 합계 · 급여 등 경영지원 입력 계정 제외` : `${doc.name} 전체 계정 합계`} />
-        <StatCard label="월평균 예산" value={money(total / 12)} note="연간 예산 ÷ 12개월" />
-        <StatCard label="입력 계정" value={`${filledAccountCount(shownAccounts)} / ${shownAccounts.length}`} unit="개" note="금액이 입력된 계정" />
-        {(() => {
-          const t = priorText.replace(/,/g, "").trim();
-          const n = Number(t);
-          const eff = t !== "" && Number.isFinite(n) ? n : prior2026Auto; // 저장값(있으면) 아니면 자동 추정
-          const chg = eff ? (total - eff) / eff : null;
-          const prevYear = doc.year - 1;
-          return (
-            <>
+      {(() => {
+        const prevYear = doc.year - 1;
+        const annualOv = cardValueOv("annual");
+        const annualAccounts = cardDraft["annual"]?.accounts;
+        const selectedTotal = annualAccounts ? sum(accountsMonths(accounts.filter((a) => annualAccounts.includes(a.name)))) : total;
+        const effAnnual = annualOv && Number.isFinite(Number(annualOv.replace(/[^\d.-]/g, ""))) ? Number(annualOv.replace(/[^\d.-]/g, "")) : selectedTotal;
+        const t = priorText.replace(/,/g, "").trim();
+        const n = Number(t);
+        const eff = t !== "" && Number.isFinite(n) ? n : prior2026Auto; // 저장값(있으면) 아니면 자동 추정
+        const chg = eff ? (effAnnual - eff) / eff : null;
+        const diff = effAnnual - eff; // 2027 예산 − 2026 추정실적(실제 증감 금액)
+        const changeDisplay = chg === null ? "—" : `${percent(chg)} / ${diff >= 0 ? "+" : ""}${money(diff)}원`;
+        const changeNode =
+          chg === null ? (
+            "—"
+          ) : (
+            <span style={chg < 0 ? { color: "#dc2626" } : undefined}>
+              {percent(chg)} / {diff >= 0 ? "+" : ""}
+              {money(diff)}
+              <span className="unit">원</span>
+            </span>
+          );
+        const noteAnnual = accounts.some((a) => a.masked) ? `${doc.name} 합계 · 급여 등 경영지원 입력 계정 제외` : `${doc.name} 전체 계정 합계`;
+        const noteChange = `${doc.year} 예산 ÷ ${prevYear} 추정실적`;
+        const noteStatus = doc.closed ? `마감 ${formatTime(doc.closedAt)}` : doc.savedAt ? `마지막 저장 ${formatTime(doc.savedAt)}` : "입력 전";
+        const noteOf = (key: string, def: string) => (editingCard === key ? undefined : cardDraft[key]?.note?.trim() || def);
+        const startEdit = (key: string) => { setPreEditDraft(cardDraft); setEditingCard(key); };
+        const cancelEdit = () => { setCardDraft(preEditDraft); setEditingCard(null); };
+        const cardEditor = (key: string, hint: string, noteHint: string) => (
+          <span className="card-edit-field">
+            <input className="card-ov-label" placeholder="라벨(비우면 기본)" value={cardDraft[key]?.label ?? ""} onChange={(e) => setCardField(key, "label", e.target.value)} autoFocus />
+            <input className="card-ov-value" placeholder={`값: ${hint}`} value={cardDraft[key]?.value ?? ""} onChange={(e) => setCardField(key, "value", e.target.value)} />
+            <input className="card-ov-note" placeholder={`설명: ${noteHint}`} value={cardDraft[key]?.note ?? ""} onChange={(e) => setCardField(key, "note", e.target.value)} />
+            <span className="card-edit-btns">
+              <button type="button" className="primary" disabled={savingCards} onClick={() => void saveCards()}>저장</button>
+              <button type="button" disabled={savingCards} onClick={cancelEdit}>취소</button>
+            </span>
+          </span>
+        );
+        const withEdit = (key: string, node: React.ReactNode) => (
+          <span className="card-val-edit">
+            {node}
+            {isAdmin && (
+              <button type="button" className="card-edit-icon" onClick={() => startEdit(key)} title="수정" aria-label="수정">
+                ✎
+              </button>
+            )}
+          </span>
+        );
+        return (
+          <div className="cards cards-3col">
+            <div style={{ display: "contents" }} onDoubleClick={() => { if (isAdmin && !editingCard) openAccountPicker(); }}>
               <StatCard
-                label={`${prevYear} 추정실적`}
-                unit=""
-                note={editing2026 ? `비우면 자동 추정 ${money(prior2026Auto)}` : prior2026 != null ? "경영지원 입력값" : `자동 추정(1~9월 ÷9×12)`}
-                value={
-                  isAdmin && editing2026 ? (
-                    <span className="prior2026-edit">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        value={priorText}
-                        disabled={savingPrior}
-                        placeholder="자동 사용"
-                        aria-label={`${prevYear} 추정실적`}
-                        autoFocus
-                        onChange={(e) => setPriorText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.nativeEvent.isComposing) void savePrior();
-                        }}
-                      />
-                      <button type="button" className="primary" disabled={savingPrior} onClick={() => void savePrior()}>
-                        저장
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingPrior}
-                        onClick={() => {
-                          setPriorText(prior2026 != null ? String(prior2026) : "");
-                          setEditing2026(false);
-                        }}
-                      >
-                        취소
-                      </button>
-                    </span>
-                  ) : (
-                    <span className="prior2026-view">
-                      {money(eff)}
+                label={cardLabel("annual", "연간 예산")}
+                unit={editingCard === "annual" || annualOv ? "" : "원"}
+                value={editingCard === "annual" ? cardEditor("annual", money(selectedTotal), noteAnnual) : withEdit("annual", annualOv ?? money(selectedTotal))}
+                note={
+                  editingCard === "annual" ? undefined : (
+                    <span>
+                      {annualAccounts ? `${annualAccounts.length}/${doc.accounts.length}개 계정 · ` : ""}
+                      {cardDraft["annual"]?.note?.trim() || noteAnnual}
                       {isAdmin && (
-                        <button type="button" className="link" onClick={() => setEditing2026(true)} title="2026 추정실적 수정(경영지원)">
-                          수정
+                        <button type="button" className="link" onClick={openAccountPicker} style={{ marginLeft: 6 }}>
+                          계정 선택
                         </button>
                       )}
                     </span>
                   )
                 }
               />
-              <StatCard label={`${prevYear} 대비`} value={chg === null ? "—" : percent(chg)} unit="" note={`${doc.year} 예산 ÷ ${prevYear} 추정실적`} />
-            </>
-          );
-        })()}
-        <StatCard label="상태" value={statusLabel} unit="" note={doc.closed ? `마감 ${formatTime(doc.closedAt)}` : doc.savedAt ? `마지막 저장 ${formatTime(doc.savedAt)}` : "입력 전"} />
-      </div>
+            </div>
+            <StatCard label={cardLabel("monthly", "월평균 예산")} unit={editingCard === "monthly" || cardValueOv("monthly") ? "" : "원"} value={editingCard === "monthly" ? cardEditor("monthly", money(Math.round(effAnnual / 12)), "연간 예산 ÷ 12개월") : withEdit("monthly", cardValueOv("monthly") ?? money(Math.round(effAnnual / 12)))} note={noteOf("monthly", "연간 예산 ÷ 12개월")} />
+            <StatCard label={cardLabel("inputCount", "입력 계정")} unit={editingCard === "inputCount" || cardValueOv("inputCount") ? "" : "개"} value={editingCard === "inputCount" ? cardEditor("inputCount", `${filledAccountCount(shownAccounts)} / ${shownAccounts.length}`, "금액이 입력된 계정") : withEdit("inputCount", cardValueOv("inputCount") ?? `${filledAccountCount(shownAccounts)} / ${shownAccounts.length}`)} note={noteOf("inputCount", "금액이 입력된 계정")} />
+            <StatCard
+              label={cardLabel("prior", `${prevYear} 추정실적`)}
+              unit=""
+              note={editing2026 ? `비우면 자동 추정 ${money(prior2026Auto)}` : prior2026 != null ? "경영지원 입력값" : `자동 추정(1~9월 ÷9×12)`}
+              value={
+                isAdmin && editing2026 ? (
+                  <span className="prior2026-edit">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      value={priorText}
+                      disabled={savingPrior}
+                      placeholder="자동 사용"
+                      aria-label={`${prevYear} 추정실적`}
+                      autoFocus
+                      onChange={(e) => setPriorText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) void savePrior();
+                      }}
+                    />
+                    <button type="button" className="primary" disabled={savingPrior} onClick={() => void savePrior()}>
+                      저장
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingPrior}
+                      onClick={() => {
+                        setPriorText(prior2026 != null ? String(prior2026) : "");
+                        setEditing2026(false);
+                      }}
+                    >
+                      취소
+                    </button>
+                  </span>
+                ) : (
+                  <span className="prior2026-view">
+                    {money(eff)}
+                    {isAdmin && !editingCard && (
+                      <button type="button" className="link" onClick={() => setEditing2026(true)} title="2026 추정실적 수정(경영지원)">
+                        수정
+                      </button>
+                    )}
+                  </span>
+                )
+              }
+            />
+            <StatCard label={cardLabel("change", `${prevYear} 대비`)} unit="" value={editingCard === "change" ? cardEditor("change", changeDisplay, noteChange) : withEdit("change", cardValueOv("change") ?? changeNode)} note={noteOf("change", noteChange)} />
+            <StatCard label={cardLabel("status", "상태")} unit="" value={editingCard === "status" ? cardEditor("status", statusLabel, noteStatus) : withEdit("status", cardValueOv("status") ?? statusLabel)} note={noteOf("status", noteStatus)} />
+          </div>
+        );
+      })()}
       <section className="panel" data-anchor="ledger">
         <div className="panel-head">
           <h3>계정별 월별 예산</h3>
@@ -416,6 +523,40 @@ export function BudgetLedger({
         />
       )}
       {unlocking && <UnlockDialog onClose={() => setUnlocking(false)} />}
+      {accountPicker && (
+        <Modal
+          className="detail-dialog"
+          title={`${cardLabel("annual", "연간 예산")} — 합산할 계정 선택`}
+          onClose={() => setAccountPicker(false)}
+          footer={
+            <>
+              <span className="muted">선택 합계 {money(sum(accountsMonths(doc.accounts.filter((a) => pickerDraft.includes(a.name)))))}원 · 체크한 계정만 연간 예산에 합산</span>
+              <div className="actions">
+                <button type="button" onClick={() => setPickerDraft(doc.accounts.filter((a) => sum(accountMonths(a)) > 0).map((a) => a.name))}>금액 있는 것만</button>
+                <button type="button" onClick={() => setPickerDraft(doc.accounts.map((a) => a.name))}>전체 선택</button>
+                <button type="button" onClick={() => setPickerDraft([])}>전체 해제</button>
+                <button type="button" onClick={() => setAccountPicker(false)}>취소</button>
+                <button type="button" className="primary" disabled={savingCards} onClick={() => void saveAccountPicker()}>
+                  {savingCards ? "저장 중…" : "저장"}
+                </button>
+              </div>
+            </>
+          }
+        >
+          <div className="modal-body account-picker">
+            {doc.accounts.map((a) => {
+              const checked = pickerDraft.includes(a.name);
+              return (
+                <label key={a.name} className={`account-pick-row${checked ? "" : " off"}`}>
+                  <input type="checkbox" checked={checked} onChange={(e) => setPickerDraft((d) => (e.target.checked ? [...d.filter((n) => n !== a.name), a.name] : d.filter((n) => n !== a.name)))} />
+                  <span className="account-pick-name">{a.name}</span>
+                  <span className="account-pick-amt">{money(sum(accountMonths(a)))}</span>
+                </label>
+              );
+            })}
+          </div>
+        </Modal>
+      )}
       {preview && (
         <Modal
           className="detail-dialog upload-dialog"
