@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLongPressDrag } from "@/hooks/useLongPressDrag";
 import { MONTHS, accountMonths, accountsMonths, filledAccountCount, isSensitiveAccount, money, percent, sum } from "@/lib/budget";
 import { api, downloadFrom, formatTime } from "@/lib/client";
-import type { BudgetAccount, DepartmentDoc, ReviewComment } from "@/lib/types";
+import type { BudgetAccount, DepartmentDoc, DeptCardOverride, ReviewComment } from "@/lib/types";
 import { UnlockDialog, useSensitiveAccess } from "../SensitiveGate";
 import { Modal, OrderSaveBar, StatCard, useUi } from "../ui";
 import { AccountDetailDialog } from "./AccountDetailDialog";
@@ -56,7 +56,7 @@ export function BudgetLedger({
   onReload?: () => Promise<unknown>; // 계정과목 순서를 바꾼 뒤 부서 문서를 다시 받기 — 주면 경영지원은 계정과목 칸을 끌어 순서를 바꿀 수 있다
   prior2026Auto?: number; // 우리 부서 2026 자동 추정(템플릿 9개월 ÷9×12)
   prior2026?: number | null; // 경영지원/팀이 입력해 저장한 2026 추정실적(없으면 자동)
-  cardOverrides?: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }> | null; // 부서 상단 카드 수정(경영지원) — 카드키 → {라벨, 값}
+  cardOverrides?: Record<string, DeptCardOverride> | null; // 부서 상단 카드 수정(경영지원) — 카드키 → {라벨, 값}
 }) {
   const { showTip, hideTip, notify } = useUi();
   const [query, setQuery] = useState("");
@@ -83,19 +83,20 @@ export function BudgetLedger({
   };
   // 상단 카드(연간 예산·월평균·입력 계정·대비·상태) 라벨·값 수정 — 경영지원만. 비우면 자동계산/기본라벨로 복귀
   const [editingCard, setEditingCard] = useState<string | null>(null); // 지금 수정 중인 카드 키(카드별 개별 수정)
-  const [preEditDraft, setPreEditDraft] = useState<Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>>({}); // 수정 취소 시 되돌릴 스냅샷
-  const [cardDraft, setCardDraft] = useState<Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>>(() => cardOverrides ?? {});
+  const [preEditDraft, setPreEditDraft] = useState<Record<string, DeptCardOverride>>({}); // 수정 취소 시 되돌릴 스냅샷
+  const [cardDraft, setCardDraft] = useState<Record<string, DeptCardOverride>>(() => cardOverrides ?? {});
   const [savingCards, setSavingCards] = useState(false);
   const setCardField = (key: string, f: "label" | "value" | "note", val: string) => setCardDraft((d) => ({ ...d, [key]: { ...d[key], [f]: val } }));
+  const setCardNegate = (key: string, val: boolean) => setCardDraft((d) => ({ ...d, [key]: { ...d[key], negate: val } })); // 대비 '음수(−)로 표시' 토글
   const cardLabel = (key: string, def: string) => cardDraft[key]?.label?.trim() || def;
   const cardValueOv = (key: string) => {
     const v = cardDraft[key]?.value?.trim();
     return v ? v : null;
   };
-  const saveOverrides = async (draft: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }>, msg: string) => {
+  const saveOverrides = async (draft: Record<string, DeptCardOverride>, msg: string) => {
     setSavingCards(true);
     try {
-      const res = await api<{ cardOverrides: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }> | null }>(`/api/departments/${doc.code}/card-overrides`, { method: "PATCH", body: JSON.stringify({ overrides: draft }) });
+      const res = await api<{ cardOverrides: Record<string, DeptCardOverride> | null }>(`/api/departments/${doc.code}/card-overrides`, { method: "PATCH", body: JSON.stringify({ overrides: draft }) });
       setCardDraft(res.cardOverrides ?? {});
       notify(msg);
       return true;
@@ -122,7 +123,7 @@ export function BudgetLedger({
     const annual = { ...(cardDraft["annual"] ?? {}) };
     if (selected.length === all.length) delete annual.accounts; // 전부 선택 = 기본(전 계정)
     else annual.accounts = selected;
-    const nextDraft: Record<string, { label?: string; value?: string; note?: string; accounts?: string[] }> = { ...cardDraft, annual };
+    const nextDraft: Record<string, DeptCardOverride> = { ...cardDraft, annual };
     if (!Object.keys(annual).length) delete nextDraft.annual;
     if (await saveOverrides(nextDraft, "연간 예산 합산 계정을 저장했습니다.")) setAccountPicker(false);
   };
@@ -252,14 +253,17 @@ export function BudgetLedger({
         const eff = t !== "" && Number.isFinite(n) ? n : prior2026Auto; // 저장값(있으면) 아니면 자동 추정
         const chg = eff ? (effAnnual - eff) / eff : null;
         const diff = effAnnual - eff; // 2027 예산 − 2026 추정실적(실제 증감 금액)
-        const changeDisplay = chg === null ? "—" : `${percent(chg)} / ${diff >= 0 ? "+" : ""}${money(diff)}원`;
+        const negate = cardDraft["change"]?.negate ?? false; // '음수(−)로 표시' — 크기는 자동계산 그대로, 부호만 −로
+        const dChg = chg === null ? null : negate ? -Math.abs(chg) : chg; // 표시용 비율(음수 토글 반영)
+        const dDiff = negate ? -Math.abs(diff) : diff; // 표시용 금액
+        const changeDisplay = dChg === null ? "—" : `${percent(dChg)} / ${dDiff >= 0 ? "+" : ""}${money(dDiff)}원`;
         const changeNode =
-          chg === null ? (
+          dChg === null ? (
             "—"
           ) : (
-            <span style={chg < 0 ? { color: "#dc2626" } : undefined}>
-              {percent(chg)} / {diff >= 0 ? "+" : ""}
-              {money(diff)}
+            <span style={dChg < 0 ? { color: "#dc2626" } : undefined}>
+              {percent(dChg)} / {dDiff >= 0 ? "+" : ""}
+              {money(dDiff)}
               <span className="unit">원</span>
             </span>
           );
@@ -274,6 +278,12 @@ export function BudgetLedger({
             <input className="card-ov-label" placeholder="라벨(비우면 기본)" value={cardDraft[key]?.label ?? ""} onChange={(e) => setCardField(key, "label", e.target.value)} autoFocus />
             <input className="card-ov-value" placeholder={`값: ${hint}`} value={cardDraft[key]?.value ?? ""} onChange={(e) => setCardField(key, "value", e.target.value)} />
             <input className="card-ov-note" placeholder={`설명: ${noteHint}`} value={cardDraft[key]?.note ?? ""} onChange={(e) => setCardField(key, "note", e.target.value)} />
+            {key === "change" && (
+              <label className="card-ov-negate">
+                <input type="checkbox" checked={cardDraft[key]?.negate ?? false} onChange={(e) => setCardNegate(key, e.target.checked)} />
+                음수(−)로 표시 <small>— 값은 자동계산 그대로, 부호만 −(빨강)</small>
+              </label>
+            )}
             <span className="card-edit-btns">
               <button type="button" className="primary" disabled={savingCards} onClick={() => void saveCards()}>저장</button>
               <button type="button" disabled={savingCards} onClick={cancelEdit}>취소</button>

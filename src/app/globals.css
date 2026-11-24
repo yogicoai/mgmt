@@ -81,6 +81,9 @@ button.link { border: 0; background: none; padding: 0; color: var(--blue); font-
 .card-ov-label { font-size: 11px; font-weight: 600; }
 .card-ov-note { font-size: 11px; font-weight: 400; color: var(--muted); }
 .card-ov-label:focus, .card-ov-value:focus, .card-ov-note:focus { outline: 2px solid #2563eb; outline-offset: -1px; border-color: #2563eb; }
+.card-ov-negate { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; margin-top: 2px; }
+.card-ov-negate input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
+.card-ov-negate small { font-weight: 400; color: var(--muted); }
 .account-picker { display: flex; flex-direction: column; gap: 2px; max-height: 58vh; overflow: auto; }
 .account-pick-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .account-pick-row:hover { background: #f1f5f9; }
