@@ -797,7 +797,7 @@ export function PnlOverview({
                                   money(r.actual2026)
                                 )}
                               </td>
-                              <td className="num muted" />
+                              <td className="num">{pctNoSign(d.exec)}</td>
                               <td className="num">{money(r.budget2027)}</td>
                               <td className={`num ${pos ? "sga-up-tx" : "sga-down-tx"}`}>
                                 {pos ? "+" : ""}
