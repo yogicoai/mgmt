@@ -84,6 +84,49 @@ button.link { border: 0; background: none; padding: 0; color: var(--blue); font-
 .card-ov-negate { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; margin-top: 2px; }
 .card-ov-negate input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
 .card-ov-negate small { font-weight: 400; color: var(--muted); }
+/* 판관비 예산비교 팝업(2027 손익 탭) */
+.sga-dialog { width: calc(100vw - 32px); max-width: 1480px; }
+.sga-dialog .modal-header { align-items: flex-start; }
+.sga-dialog .modal-header h2 { margin: 0; font-size: inherit; font-weight: inherit; }
+.sga-head { display: flex; flex-direction: column; gap: 2px; }
+.sga-crumb { font-size: 11px; font-weight: 700; color: var(--muted); }
+.sga-title { font-size: 18px; font-weight: 800; color: var(--ink); }
+.sga-sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+.sga-body { padding: 16px 20px 4px; }
+.sga-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.sga-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 12px; flex-wrap: wrap; }
+.sga-tabs button { border: 0; border-radius: 0; background: transparent; padding: 8px 14px; font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
+.sga-tabs button.active { color: #1f3a5f; border-bottom-color: #1f3a5f; }
+.sga-tabs button:hover:not(:disabled) { background: transparent; color: #1f3a5f; }
+.sga-tabs button:focus-visible { outline: 2px solid #1f3a5f; outline-offset: -2px; }
+.sga-cap { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; font-size: 13px; font-weight: 400; color: var(--muted); margin: 2px 0 8px; }
+.sga-cap-right { font-size: 11.5px; font-weight: 400; color: var(--muted); }
+.sga-scroll { overflow-x: hidden; overflow-y: auto; max-height: calc(92vh - 300px); }
+.sga-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+.sga-table th, .sga-table td { border: 1px solid var(--line, #e2e8f0); padding: 7px 9px; vertical-align: top; }
+.sga-table thead th { background: #1f3a5f; color: #fff; text-align: center; font-weight: 700; }
+.sga-table td.num, .sga-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sga-table .sga-dept { font-weight: 700; }
+.sga-up-tx { color: #1d4ed8; font-weight: 700; }
+.sga-down-tx { color: #dc2626; font-weight: 700; }
+.sga-kind { text-align: center; }
+.sga-chip { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.sga-chip.up { background: #dbeafe; color: #1d4ed8; }
+.sga-chip.down { background: #fde2e2; color: #dc2626; }
+.sga-chip.neu { background: #edf1f5; color: #697b92; }
+.sga-dept-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 11px; }
+.sga-dept-chip { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 13px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.sga-dept-chip:hover { background: #f1f7fb; }
+.sga-dept-chip.selected { background: var(--navy); border-color: var(--navy); color: #fff; }
+.sga-note { font-size: 11.5px; white-space: pre-line; line-height: 1.55; text-align: left; word-break: break-word; }
+.sga-note-input { display: block; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 11.5px; line-height: 1.55; padding: 4px 6px; border: 1px solid #94a3b8; border-radius: 6px; resize: none; overflow: hidden; background: #fff; color: #1f2937; }
+.sga-table .sga-total td { background: #eef2f7; color: #1f2937; font-weight: 800; border-top: 2px solid #1f3a5f; }
+.sga-table .pnl-edit-input { width: 100%; box-sizing: border-box; text-align: right; }
+.sga-table .sub-line { display: block; font-weight: 400; font-size: 10px; opacity: 0.85; }
+.sga-foot-note { font-size: 11px; color: var(--muted); }
+.sga-foot-btns { display: inline-flex; gap: 8px; align-items: center; }
+.sga-placeholder { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+@media (max-width: 920px) { .sga-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .account-picker { display: flex; flex-direction: column; gap: 2px; max-height: 58vh; overflow: auto; }
 .account-pick-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .account-pick-row:hover { background: #f1f5f9; }

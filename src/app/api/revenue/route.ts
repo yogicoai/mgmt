@@ -44,6 +44,7 @@ export const PATCH = handle(async (request: Request) => {
     ...(body.cogsRate !== undefined ? { cogsRate: body.cogsRate } : {}),
     ...(body.prior2026 ? { prior2026: body.prior2026 } : {}),
     ...(body.pnl2026 ? { pnl2026: body.pnl2026 } : {}),
+    ...(body.sgaCompare ? { sgaCompare: body.sgaCompare } : {}),
     ...(body.rowOrder ? { rowOrder: body.rowOrder } : {}),
     ...(body.rowLabels ? { rowLabels: body.rowLabels } : {}),
     ...(body.rowHidden ? { rowHidden: body.rowHidden } : {}),

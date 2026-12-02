@@ -141,6 +141,9 @@ export interface FeeRow {
 // 부서 상단 카드(연간 예산·월평균·입력 계정·대비·상태) 경영지원 수정값 — 라벨·값·설명·연간 합산 계정 + 대비 음수(−) 표시 토글(negate)
 export type DeptCardOverride = { label?: string; value?: string; note?: string; accounts?: string[]; negate?: boolean };
 
+// 2027 손익 탭 '판관비 예산비교'(부서별 비교 요약) 한 줄 — 집행률·증감액·증감률·구분은 수치에서 자동계산
+export type SgaCompareRow = { dept: string; budget2026: number; actual2026: number; budget2027: number; note: string };
+
 export interface RevenuePlan {
   _id: string; // `${year}`
   year: number;
@@ -150,6 +153,7 @@ export interface RevenuePlan {
   prior2026?: Record<string, number>; // 팀(부서코드)별 2026 추정실적 — 경영지원이 손익 탭에서 입력(없는 부서는 템플릿 9개월 자동 추정)
   pnl2026?: Record<string, number>; // 손익 기준 예산안 2026(전년) 열 수정값 — 경영지원이 항목명(계정/매출액 등)별로 덮어쓴 값. 없으면 원본 손익표(pnlPrior) 사용
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>; // 부서별 상단 카드 수정(경영지원) — 부서코드 → 카드키(annual/monthly/inputCount/change/status) → {라벨, 값, 설명, accounts(연간 예산 합산 계정명들; 없으면 전 계정), negate(대비 음수 표시)}. 비면 자동
+  sgaCompare?: { rows: SgaCompareRow[] }; // 2027 손익 탭 '판관비 예산비교' 표(경영지원 수정) — 비면 기본 시드값(엑셀) 사용
   rowOrder?: Record<string, string[]>; // 매출 예산안 줄 순서(연도별) — 경영지원이 꾹 눌러 끌어서 바꾼 것
   rowLabels?: Record<string, Record<string, string>>; // 매출 예산안 구분명(연도별, 줄 id → 고친 이름). 채널은 저장된 매출 구분을 그대로 두고 표시만 바뀐다
   rowHidden?: Record<string, string[]>; // 매출 예산안에서 삭제한 줄(연도별 줄 id) — 복원 가능

@@ -1,4 +1,4 @@
-import type { AccountVisibility, AttachmentMeta, BudgetAccount, DepartmentDoc, DeptCardOverride, DeptRevisionInfo, FeeRow, LoginAccount, PersonRow, PresenceEntry, RevenuePlan, ReviewComment, ReviewReply, SalesRow, Section, StorageKind } from "../types";
+import type { AccountVisibility, AttachmentMeta, BudgetAccount, DepartmentDoc, DeptCardOverride, DeptRevisionInfo, FeeRow, LoginAccount, PersonRow, PresenceEntry, RevenuePlan, ReviewComment, ReviewReply, SalesRow, Section, SgaCompareRow, StorageKind } from "../types";
 
 export interface DeptPatch {
   accounts?: BudgetAccount[];
@@ -14,6 +14,7 @@ export interface PlanPatch {
   prior2026?: Record<string, number>;
   pnl2026?: Record<string, number>;
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>;
+  sgaCompare?: { rows: SgaCompareRow[] };
   rowOrder?: Record<string, string[]>;
   rowLabels?: Record<string, Record<string, string>>;
   rowHidden?: Record<string, string[]>;
