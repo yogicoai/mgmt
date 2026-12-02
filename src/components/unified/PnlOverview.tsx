@@ -695,21 +695,6 @@ export function PnlOverview({
               <>
                 <span className="sga-foot-note">기준: 2027_부서별_판관비_예산비교 · 2026년 예상실적 대비 증감 · 단위 원 · 증감액은 양수(증액)·음수(감액)</span>
                 <span className="sga-foot-btns">
-                  {viewer.isAdmin &&
-                    (editingSga ? (
-                      <>
-                        <button type="button" className="primary" disabled={savingSga} onClick={() => void saveSga()}>
-                          {savingSga ? "저장 중…" : "저장"}
-                        </button>
-                        <button type="button" disabled={savingSga} onClick={() => setEditingSga(false)}>
-                          취소
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" onClick={enterEditSga} title="2026년 예산·2026년 예상실적·주요증감내역을 수정합니다">
-                        수정
-                      </button>
-                    ))}
                   <button type="button" className="primary" onClick={closeSga}>
                     닫기
                   </button>
@@ -729,12 +714,32 @@ export function PnlOverview({
                   note={`${percent(tot.rate)} · ${tot.kind}`}
                 />
               </div>
-              <div className="sga-tabs" role="tablist">
-                {["부서별 비교 요약", "계정별 전체 비교", "부서별 상세", "2026년 예산 요약"].map((t) => (
-                  <button key={t} type="button" role="tab" aria-selected={sgaTab === t} className={sgaTab === t ? "active" : undefined} onClick={() => setSgaTab(t)}>
-                    {t}
-                  </button>
-                ))}
+              <div className="sga-tabbar">
+                <div className="sga-tabs" role="tablist">
+                  {["부서별 비교 요약", "계정별 전체 비교", "부서별 상세", "2026년 예산 요약"].map((t) => (
+                    <button key={t} type="button" role="tab" aria-selected={sgaTab === t} className={sgaTab === t ? "active" : undefined} onClick={() => setSgaTab(t)}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {viewer.isAdmin && sgaTab === "부서별 비교 요약" && (
+                  <span className="sga-tab-actions">
+                    {editingSga ? (
+                      <>
+                        <button type="button" className="primary" disabled={savingSga} onClick={() => void saveSga()}>
+                          {savingSga ? "저장 중…" : "저장"}
+                        </button>
+                        <button type="button" disabled={savingSga} onClick={() => setEditingSga(false)}>
+                          취소
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="primary" onClick={enterEditSga} title="2026년 예산·2026년 예상실적·주요증감내역을 수정합니다">
+                        수정
+                      </button>
+                    )}
+                  </span>
+                )}
               </div>
               {sgaTab === "부서별 비교 요약" ? (
                 <>

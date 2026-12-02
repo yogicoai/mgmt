@@ -94,7 +94,10 @@ button.link { border: 0; background: none; padding: 0; color: var(--blue); font-
 .sga-sub { font-size: 12px; font-weight: 400; color: var(--muted); }
 .sga-body { padding: 16px 20px 4px; }
 .sga-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
-.sga-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 12px; flex-wrap: wrap; }
+.sga-tabbar { display: flex; align-items: stretch; gap: 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.sga-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.sga-tab-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.sga-tab-actions button { padding: 5px 13px; font-size: 12px; }
 .sga-tabs button { border: 0; border-radius: 0; background: transparent; padding: 8px 14px; font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
 .sga-tabs button.active { color: #1f3a5f; border-bottom-color: #1f3a5f; }
 .sga-tabs button:hover:not(:disabled) { background: transparent; color: #1f3a5f; }
