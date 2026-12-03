@@ -110,7 +110,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--blue); font-
 .sga-table thead th { background: #1f3a5f; color: #fff; text-align: center; font-weight: 700; border-bottom: 0; }
 .sga-table tbody tr:last-child td { border-bottom: 0; }
 .sga-table td.num, .sga-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.sga-table .sga-dept { font-weight: 700; }
+.sga-table .sga-dept { font-weight: 700; text-align: center; }
 .sga-up-tx { color: #1d4ed8; font-weight: 700; }
 .sga-down-tx { color: #dc2626; font-weight: 700; }
 .sga-kind { text-align: center; }
