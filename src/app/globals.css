@@ -256,6 +256,7 @@ main.page { max-width: 2240px; margin: 0 auto; padding: 24px 18px 60px; }
 .tablewrap { overflow: auto; max-height: 64vh; border: 1px solid var(--line-2); border-radius: 10px; }
 .tablewrap.free { max-height: none; }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; white-space: nowrap; }
+table th, table td { vertical-align: middle; } /* 전 테이블 셀 세로 중앙(위 쏠림 방지) */
 th, td { padding: 11px 10px; text-align: right; border-bottom: 1px solid #edf1f5; }
 th { position: sticky; top: 0; z-index: 2; background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 900; }
 th:first-child, td:first-child { text-align: left; }
@@ -387,7 +388,7 @@ table.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbi
 
 .dept-sales-table tbody.dept-group tr { background: white; }
 .dept-sales-table td.kind { text-align: center; }
-.dept-sales-table .dept-cell { background: #f8fafc !important; vertical-align: top; text-align: left; border-right: 1px solid var(--line-2); }
+.dept-sales-table .dept-cell { background: #f8fafc !important; vertical-align: middle; text-align: left; border-right: 1px solid var(--line-2); }
 .dept-sales-table .dept-cell { white-space: normal; }
 .dept-sales-table .dept-cell b { display: block; color: #102a54; font-size: calc(var(--num-font) + 1px); margin-bottom: 6px; }
 .dept-sales-table .dept-cell.draggable b { display: inline; }
@@ -445,7 +446,7 @@ table.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbi
 .guideline-sales tr.actual td, .guideline-sales tr.actual th { color: var(--muted); background: #fbfcfe; font-weight: 600; }
 .editor-help { font-size: 12px; color: var(--muted); }
 .codes-table { white-space: normal; table-layout: fixed; }
-.codes-table td { text-align: left; white-space: pre-wrap; line-height: 1.7; vertical-align: top; }
+.codes-table td { text-align: left; white-space: pre-wrap; line-height: 1.7; vertical-align: middle; }
 .codes-table th, .dept-codes-table th, .dept-codes-table td { text-align: left; }
 .codes-table td[rowspan] { background: #fbfcfe; font-weight: 700; }
 
