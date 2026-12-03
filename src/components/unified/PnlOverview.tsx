@@ -839,7 +839,7 @@ export function PnlOverview({
                     <span className="sga-cap-right">단위: 원 · {SGA_ACCOUNTS.length}개 계정 · 2026년 예상실적 → 2027년 예산</span>
                   </p>
                   <SgaAcctTable rows={SGA_ACCOUNTS} totalLabel="전체 합계" />
-                  <p className="sga-foot-note">※ 증감액·증감률은 2027년 예산 − 2026년 예상실적 기준(양수 증액·음수 감액)</p>
+                  <p className="sga-foot-note">※ 최종 제출 엑셀 기준 고정 참고표(부서별 비교 요약 수정과 별개) · 증감액·증감률 = 2027년 예산 − 2026년 예상실적</p>
                 </>
               ) : sgaTab === "부서별 상세" ? (
                 <>
@@ -856,7 +856,7 @@ export function PnlOverview({
                     </span>
                   </p>
                   <SgaAcctTable rows={SGA_DEPT_DETAIL[sgaDept]} totalLabel="부서 합계" />
-                  <p className="sga-foot-note">※ 엑셀 부서별 계정 내역 · 주요 증감 사유는 ‘부서별 비교 요약’ 탭 참고</p>
+                  <p className="sga-foot-note">※ 최종 제출 엑셀 기준 고정 참고표(부서별 비교 요약 수정과 별개) · 주요 증감 사유는 ‘부서별 비교 요약’ 탭 참고</p>
                 </>
               ) : (
                 <>
@@ -864,7 +864,7 @@ export function PnlOverview({
                     <span className="sga-cap-right">단위: 원 · {SGA_PRIOR2026.length}개 계정 · 2026년 예산 집행 현황</span>
                   </p>
                   <SgaPriorTable rows={SGA_PRIOR2026} />
-                  <p className="sga-foot-note">※ 원본 엑셀 기준 원 단위 반올림 · 집행률 = 2026년 예상실적 ÷ 예산</p>
+                  <p className="sga-foot-note">※ 최종 제출 엑셀 기준 고정 참고표(부서별 비교 요약 수정과 별개) · 집행률 = 2026년 예상실적 ÷ 예산</p>
                 </>
               )}
             </div>
