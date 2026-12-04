@@ -125,6 +125,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--blue); font-
 .sga-note { font-size: 11.5px; white-space: pre-line; line-height: 1.55; text-align: left; word-break: break-word; }
 .sga-note-input { display: block; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 11.5px; line-height: 1.55; padding: 4px 6px; border: 1px solid #94a3b8; border-radius: 6px; resize: none; overflow: hidden; background: #fff; color: #1f2937; }
 .sga-table .sga-total td { background: #eef2f7; color: #1f2937; font-weight: 800; border-top: 2px solid #1f3a5f; }
+.sga-table .sga-total td:first-child { text-align: center; }
 .sga-table .pnl-edit-input { width: 100%; box-sizing: border-box; text-align: right; }
 .sga-table .sub-line { display: block; font-weight: 400; font-size: 10px; opacity: 0.85; }
 .sga-foot-note { font-size: 11px; color: var(--muted); }
