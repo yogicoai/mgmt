@@ -48,6 +48,15 @@ button.danger-solid:hover { background: #a3360a; border-color: #a3360a; }
 button.link { border: 0; background: none; padding: 0; color: var(--blue); font-weight: 700; }
 .button-link { display: inline-flex; align-items: center; border: 1px solid #d7e1e9; background: white; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .button-link:hover { background: #f1f7fb; }
+/* 사업개발(BC) ON/OFF 슬라이더 스위치 — 헤더 */
+.bc-toggle { display: inline-flex; align-items: center; gap: 9px; border: 1px solid #d7e1e9; background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.bc-toggle:hover { background: #f1f7fb; }
+.bc-toggle .bc-switch { position: relative; width: 38px; height: 20px; border-radius: 999px; background: #cbd5e1; transition: background 0.15s; flex: none; }
+.bc-toggle .bc-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: left 0.15s; }
+.bc-toggle.on .bc-switch { background: var(--navy); }
+.bc-toggle.on .bc-knob { left: 20px; }
+.bc-toggle.off .bc-label { color: var(--muted); }
+.bc-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 /* 계정과목 노출 — 부서명 줄·계정과목 칸 틀고정(표 안에서 스크롤, 칸 경계가 같이 고정되도록 separate) */
 .visibility-wrap { max-height: max(360px, calc(100vh - 330px)); }
 .visibility-table { min-width: 1000px; border-collapse: separate; border-spacing: 0; }

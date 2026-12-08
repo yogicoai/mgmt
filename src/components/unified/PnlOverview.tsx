@@ -289,6 +289,7 @@ export function PnlOverview({
   year,
   prevYear,
   departments,
+  bcOn,
   channels,
   plan,
   pnlPrior,
@@ -299,6 +300,7 @@ export function PnlOverview({
   year: number;
   prevYear: number;
   departments: DepartmentDoc[];
+  bcOn: boolean; // 사업개발(BC)=임원 포함 — false면 판관비 팝업에서도 임원 제외(표시·합계)
   channels: Channel[];
   plan: RevenuePlan;
   pnlPrior: PnlPrior[];
@@ -417,6 +419,19 @@ export function PnlOverview({
   const [savingSga, setSavingSga] = useState(false);
   const [sgaDept, setSgaDept] = useState("임원"); // 부서별 상세 탭에서 선택된 부서
   const sgaRows = plan.sgaCompare?.rows?.length ? plan.sgaCompare.rows : SGA_COMPARE_DEFAULT;
+  // 사업개발(BC) OFF면 판관비 팝업에서도 임원 제외(표시·합계용; 수정/저장은 원본 sgaRows 그대로)
+  const visibleSgaRows = bcOn ? sgaRows : sgaRows.filter((r) => r.dept !== "임원");
+  const visibleSgaDepts = bcOn ? SGA_DEPTS : SGA_DEPTS.filter((d) => d !== "임원");
+  const activeSgaDept = bcOn || sgaDept !== "임원" ? sgaDept : (visibleSgaDepts[0] ?? sgaDept);
+  const visibleSgaAccounts: [string, number, number][] = bcOn
+    ? SGA_ACCOUNTS
+    : SGA_ACCOUNTS.map(([acct, actual, budget]) => {
+        const im = SGA_DEPT_DETAIL["임원"]?.find(([a]) => a === acct);
+        return [acct, actual - (im?.[1] ?? 0), budget - (im?.[2] ?? 0)] as [string, number, number];
+      });
+  useEffect(() => {
+    if (!bcOn) setEditingSga(false);
+  }, [bcOn]);
   const enterEditSga = () => {
     setSgaDraft(sgaRows.map((r) => ({ budget2026: String(r.budget2026), actual2026: String(r.actual2026), note: r.note })));
     setEditingSga(true);
@@ -675,9 +690,9 @@ export function PnlOverview({
         </div>
       </section>
       {showSga && (() => {
-        const s26b = sgaRows.reduce((s, r, i) => s + (editingSga ? sgaNum(sgaDraft[i]?.budget2026 ?? "") : r.budget2026), 0);
-        const s26a = sgaRows.reduce((s, r, i) => s + (editingSga ? sgaNum(sgaDraft[i]?.actual2026 ?? "") : r.actual2026), 0);
-        const s27 = sgaRows.reduce((s, r) => s + r.budget2027, 0);
+        const s26b = visibleSgaRows.reduce((s, r, i) => s + (editingSga ? sgaNum(sgaDraft[i]?.budget2026 ?? "") : r.budget2026), 0);
+        const s26a = visibleSgaRows.reduce((s, r, i) => s + (editingSga ? sgaNum(sgaDraft[i]?.actual2026 ?? "") : r.actual2026), 0);
+        const s27 = visibleSgaRows.reduce((s, r) => s + r.budget2027, 0);
         const tot = sgaDerive(s26b, s26a, s27);
         const closeSga = () => { setEditingSga(false); setShowSga(false); };
         return (
@@ -722,7 +737,7 @@ export function PnlOverview({
                     </button>
                   ))}
                 </div>
-                {viewer.isAdmin && sgaTab === "부서별 비교 요약" && (
+                {viewer.isAdmin && bcOn && sgaTab === "부서별 비교 요약" && (
                   <span className="sga-tab-actions">
                     {editingSga ? (
                       <>
@@ -775,7 +790,7 @@ export function PnlOverview({
                         </tr>
                       </thead>
                       <tbody>
-                        {sgaRows.map((r, i) => {
+                        {visibleSgaRows.map((r, i) => {
                           const b26 = editingSga ? sgaNum(sgaDraft[i]?.budget2026 ?? "") : r.budget2026;
                           const a26 = editingSga ? sgaNum(sgaDraft[i]?.actual2026 ?? "") : r.actual2026;
                           const d = sgaDerive(b26, a26, r.budget2027);
@@ -838,24 +853,24 @@ export function PnlOverview({
                   <p className="sga-cap">
                     <span className="sga-cap-right">단위: 원 · {SGA_ACCOUNTS.length}개 계정 · 2026년 예상실적 → 2027년 예산</span>
                   </p>
-                  <SgaAcctTable rows={SGA_ACCOUNTS} totalLabel="전체 합계" />
+                  <SgaAcctTable rows={visibleSgaAccounts} totalLabel="전체 합계" />
                   <p className="sga-foot-note">※ 최종 제출 엑셀 기준 고정 참고표(부서별 비교 요약 수정과 별개) · 증감액·증감률 = 2027년 예산 − 2026년 예상실적</p>
                 </>
               ) : sgaTab === "부서별 상세" ? (
                 <>
                   <div className="sga-dept-tabs" role="tablist">
-                    {SGA_DEPTS.map((d) => (
-                      <button key={d} type="button" className={`sga-dept-chip ${sgaDept === d ? "selected" : ""}`} aria-selected={sgaDept === d} onClick={() => setSgaDept(d)}>
+                    {visibleSgaDepts.map((d) => (
+                      <button key={d} type="button" className={`sga-dept-chip ${activeSgaDept === d ? "selected" : ""}`} aria-selected={activeSgaDept === d} onClick={() => setSgaDept(d)}>
                         {d}
                       </button>
                     ))}
                   </div>
                   <p className="sga-cap">
                     <span className="sga-cap-right">
-                      <b>{sgaDept}</b> · {SGA_DEPT_DETAIL[sgaDept].length}개 계정 · 단위: 원
+                      <b>{activeSgaDept}</b> · {SGA_DEPT_DETAIL[activeSgaDept].length}개 계정 · 단위: 원
                     </span>
                   </p>
-                  <SgaAcctTable rows={SGA_DEPT_DETAIL[sgaDept]} totalLabel="부서 합계" />
+                  <SgaAcctTable rows={SGA_DEPT_DETAIL[activeSgaDept]} totalLabel="부서 합계" />
                   <p className="sga-foot-note">※ 최종 제출 엑셀 기준 고정 참고표(부서별 비교 요약 수정과 별개) · 주요 증감 사유는 ‘부서별 비교 요약’ 탭 참고</p>
                 </>
               ) : (
