@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MONTHS, channelTotals, hiddenInPnl, inBudgetTotal, isSensitiveAccount, money, percent, revenueMetrics, sum } from "@/lib/budget";
+import { MONTHS, accountsTotal, channelTotals, hiddenInPnl, inBudgetTotal, isSensitiveAccount, money, percent, revenueMetrics, sum } from "@/lib/budget";
 import { api, downloadCsv } from "@/lib/client";
 import type { Channel, DepartmentDoc, PnlPrior, RevenuePlan, SgaCompareRow } from "@/lib/types";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -419,19 +419,25 @@ export function PnlOverview({
   const [savingSga, setSavingSga] = useState(false);
   const [sgaDept, setSgaDept] = useState("임원"); // 부서별 상세 탭에서 선택된 부서
   const sgaRows = plan.sgaCompare?.rows?.length ? plan.sgaCompare.rows : SGA_COMPARE_DEFAULT;
-  // 사업개발(BC) OFF면 판관비 팝업에서도 임원 제외(표시·합계용; 수정/저장은 원본 sgaRows 그대로)
-  const visibleSgaRows = bcOn ? sgaRows : sgaRows.filter((r) => r.dept !== "임원");
-  const visibleSgaDepts = bcOn ? SGA_DEPTS : SGA_DEPTS.filter((d) => d !== "임원");
-  const activeSgaDept = bcOn || sgaDept !== "임원" ? sgaDept : (visibleSgaDepts[0] ?? sgaDept);
+  // 사업개발(BC) OFF — 화면·기능은 ON과 동일하게 두고 임원 2027 예산 '수치만' 라이브 OFF 버전(plan.bizDevOff)으로 치환.
+  // 기본 0, 경영지원이 임원 OFF 원장에서 입력한 값(계정명으로 매칭). 2026(예산·실적)은 역사값이라 그대로.
+  const offImwonByAcct: Record<string, number> = {};
+  if (!bcOn) for (const a of plan.bizDevOff?.accounts ?? []) offImwonByAcct[a.name] = (offImwonByAcct[a.name] ?? 0) + accountsTotal([a]);
+  const offImwonBudget = Object.values(offImwonByAcct).reduce((s, v) => s + v, 0);
+  const visibleSgaRows = bcOn ? sgaRows : sgaRows.map((r) => (r.dept === "임원" ? { ...r, budget2027: offImwonBudget } : r));
+  const visibleSgaDepts = SGA_DEPTS; // OFF에서도 임원 유지(제거하지 않음)
+  const activeSgaDept = sgaDept;
   const visibleSgaAccounts: [string, number, number][] = bcOn
     ? SGA_ACCOUNTS
     : SGA_ACCOUNTS.map(([acct, actual, budget]) => {
         const im = SGA_DEPT_DETAIL["임원"]?.find(([a]) => a === acct);
-        return [acct, actual - (im?.[1] ?? 0), budget - (im?.[2] ?? 0)] as [string, number, number];
+        return [acct, actual, budget - (im?.[2] ?? 0) + (offImwonByAcct[acct] ?? 0)] as [string, number, number];
       });
-  useEffect(() => {
-    if (!bcOn) setEditingSga(false);
-  }, [bcOn]);
+  // 임원 부서별 상세 — OFF면 2027만 OFF 버전 값(계정명 매칭, 없으면 0), 2026은 역사값 유지
+  const sgaDeptDetail = (dept: string): [string, number, number][] => {
+    const base = SGA_DEPT_DETAIL[dept] ?? [];
+    return bcOn || dept !== "임원" ? base : base.map(([acct, a26]) => [acct, a26, offImwonByAcct[acct] ?? 0] as [string, number, number]);
+  };
   const enterEditSga = () => {
     setSgaDraft(sgaRows.map((r) => ({ budget2026: String(r.budget2026), actual2026: String(r.actual2026), note: r.note })));
     setEditingSga(true);
@@ -737,7 +743,7 @@ export function PnlOverview({
                     </button>
                   ))}
                 </div>
-                {viewer.isAdmin && bcOn && sgaTab === "부서별 비교 요약" && (
+                {viewer.isAdmin && sgaTab === "부서별 비교 요약" && (
                   <span className="sga-tab-actions">
                     {editingSga ? (
                       <>
@@ -867,10 +873,10 @@ export function PnlOverview({
                   </div>
                   <p className="sga-cap">
                     <span className="sga-cap-right">
-                      <b>{activeSgaDept}</b> · {SGA_DEPT_DETAIL[activeSgaDept].length}개 계정 · 단위: 원
+                      <b>{activeSgaDept}</b> · {sgaDeptDetail(activeSgaDept).length}개 계정 · 단위: 원
                     </span>
                   </p>
-                  <SgaAcctTable rows={SGA_DEPT_DETAIL[activeSgaDept]} totalLabel="부서 합계" />
+                  <SgaAcctTable rows={sgaDeptDetail(activeSgaDept)} totalLabel="부서 합계" />
                   <p className="sga-foot-note">※ 최종 제출 엑셀 기준 고정 참고표(부서별 비교 요약 수정과 별개) · 주요 증감 사유는 ‘부서별 비교 요약’ 탭 참고</p>
                 </>
               ) : (
