@@ -15,6 +15,7 @@ export interface PlanPatch {
   pnl2026?: Record<string, number>;
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>;
   sgaCompare?: { rows: SgaCompareRow[] };
+  bizDevOff?: { accounts: BudgetAccount[] }; // 사업개발(BC) OFF용 임원 계정별 예산
   rowOrder?: Record<string, string[]>;
   rowLabels?: Record<string, Record<string, string>>;
   rowHidden?: Record<string, string[]>;

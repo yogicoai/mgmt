@@ -21,6 +21,10 @@ export const accountsMonths = (accounts: BudgetAccount[]) =>
 
 export const accountsTotal = (accounts: BudgetAccount[]) => sum(accountsMonths(accounts));
 
+// 사업개발(BC) OFF 시작값 — 계정·줄 구조(이름·항목)는 그대로, 금액만 0으로(수식·메모도 제거해 0 유지). 경영지원이 0에서 OFF 예산을 채워 올린다.
+export const zeroAccounts = (accounts: BudgetAccount[]): BudgetAccount[] =>
+  accounts.map((a) => ({ ...a, rows: a.rows.map((r) => ({ ...r, values: zeros(), formulas: undefined, memos: undefined })) }));
+
 export const salesMonths = (rows: SalesRow[]) => MONTHS.map((_, m) => rows.reduce((s, r) => s + (r.values[m] || 0), 0));
 
 export const personnelMonths = (rows: { values: number[] }[]) =>

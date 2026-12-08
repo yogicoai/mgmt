@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { activeChannels } from "@/lib/budget";
+import { activeChannels, zeroAccounts } from "@/lib/budget";
 import { api, formatTime } from "@/lib/client";
 import type { Channel, DepartmentDoc, DeptMeta, PnlPrior, Revenue2026Row, RevenuePlan, StorageKind, SyncInfo } from "@/lib/types";
 import { UserMenu, useUi, type Viewer } from "../ui";
@@ -180,7 +180,14 @@ export function UnifiedDashboard({
 
   // 사업개발(임원) 제외 데이터 — bcOn=false면 임원(0001)을 집계 입력에서 뺀다(화면 표시용; 저장 원본 plan/prior2026 은 그대로)
   const omitBizdev = <T,>(rec: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(rec).filter(([k]) => k !== BIZDEV_CODE));
-  const visibleDepartments = departments ? (bcOn ? departments : departments.filter((d) => d.code !== BIZDEV_CODE)) : [];
+  // OFF면 임원(0001)의 계정별 예산을 'OFF 버전(plan.bizDevOff)'으로 치환(없으면 0원에서 시작 — 경영지원이 OFF 원장에서 채워 올린다)하고,
+  // 임원 목표매출(사업개발 매출)은 0원 — 전체 목표매출·사업개발 카드·손익 매출에서 빠진다.
+  // 화면 집계용이라 저장 원본은 그대로(목표매출 수정 화면은 서버에서 부서 자료를 따로 불러온다)
+  const visibleDepartments = !departments
+    ? []
+    : bcOn
+      ? departments
+      : departments.map((d) => (d.code === BIZDEV_CODE ? { ...d, accounts: plan?.bizDevOff?.accounts?.length ? plan.bizDevOff.accounts : zeroAccounts(d.accounts), salesForecastRows: [] } : d));
   const budgetPrior = { ...prior2026, ...(plan?.prior2026 ?? {}) };
   const visibleBudgetPrior = bcOn ? budgetPrior : omitBizdev(budgetPrior);
 
@@ -216,7 +223,7 @@ export function UnifiedDashboard({
             onClick={toggleBc}
             role="switch"
             aria-checked={bcOn}
-            title="사업개발(BC) 포함/제외 — 끄면 사업개발(임원) 금액이 전 화면에서 0원으로 처리됩니다(보기 전용, 저장 안 함)"
+            title="사업개발(BC) 포함/제외 — 끄면 사업개발(임원) 매출·예산이 0원이 되고, 임원 OFF 예산에 경영지원이 금액을 채워 올릴 수 있습니다(스위치 위치는 이 브라우저에만 기억)"
           >
             <span className="bc-label">사업개발(BC)</span>
             <span className="bc-switch" aria-hidden="true">
@@ -302,7 +309,7 @@ export function UnifiedDashboard({
               <PnlOverview year={year} prevYear={prevYear} departments={visibleDepartments} bcOn={bcOn} channels={activeChannels(channels, plan)} plan={plan} pnlPrior={pnlPrior} hidden={visibility.hidden} onPlanSaved={setPlan} viewer={viewer} />
             )}
             {tab === "personnel" && <PersonnelOverview year={year} departments={visibleDepartments} />}
-            {deptMeta && <DeptLedgerTab key={deptMeta.code} meta={deptMeta} year={year} onSaved={onDeptSaved} prior2026Auto={prior2026[deptMeta.code] ?? 0} prior2026={plan?.prior2026?.[deptMeta.code] ?? null} cardOverrides={plan?.cardOverrides?.[deptMeta.code] ?? null} viewer={viewer} />}
+            {deptMeta && <DeptLedgerTab key={`${deptMeta.code}-${bcOn ? "on" : "off"}`} meta={deptMeta} year={year} onSaved={onDeptSaved} prior2026Auto={prior2026[deptMeta.code] ?? 0} prior2026={plan?.prior2026?.[deptMeta.code] ?? null} cardOverrides={plan?.cardOverrides?.[deptMeta.code] ?? null} viewer={viewer} bcOn={bcOn} plan={plan} onPlanSaved={setPlan} />}
             {tab === "backdata" && <BackdataOverview departments={visibleDepartments} />}
             {settings && (
               <div className="subtabs no-print" role="tablist" aria-label="설정">
