@@ -180,11 +180,13 @@ export function channelTotals(departments: Pick<DepartmentDoc, "name" | "salesFo
   return { values, sources, unmatched };
 }
 
-export function revenueMetrics(channelValues: Record<string, number[]>, fees: FeeRow[]) {
-  const erp = MONTHS.map((_, m) => Object.values(channelValues).reduce((s, v) => s + (v[m] || 0), 0));
+export function revenueMetrics(channelValues: Record<string, number[]>, fees: FeeRow[], erpOverride?: number[] | null) {
+  const channelErp = MONTHS.map((_, m) => Object.values(channelValues).reduce((s, v) => s + (v[m] || 0), 0)); // 채널(부서 목표매출) 자동 합계
+  const overridden = Array.isArray(erpOverride) && erpOverride.length === 12; // 경영지원이 ERP 목표 매출액을 월별로 직접 지정하면 자동 합계 대신 사용
+  const erp = overridden ? erpOverride!.map((v) => v || 0) : channelErp;
   const feeMonths = MONTHS.map((_, m) => fees.reduce((s, f) => s + (f.values[m] || 0), 0));
   const net = erp.map((v, m) => v - feeMonths[m]);
-  return { erp, fees: feeMonths, net, erpTotal: sum(erp), feeTotal: sum(feeMonths), netTotal: sum(net) };
+  return { erp, channelErp, fees: feeMonths, net, erpTotal: sum(erp), channelErpTotal: sum(channelErp), feeTotal: sum(feeMonths), netTotal: sum(net), erpOverridden: overridden };
 }
 
 // ── CSV (엑셀에서 한글 깨지지 않게 BOM) ──

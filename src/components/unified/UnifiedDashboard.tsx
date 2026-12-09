@@ -178,8 +178,6 @@ export function UnifiedDashboard({
     window.scrollTo({ top: 0 });
   };
 
-  // 사업개발(임원) 제외 데이터 — bcOn=false면 임원(0001)을 집계 입력에서 뺀다(화면 표시용; 저장 원본 plan/prior2026 은 그대로)
-  const omitBizdev = <T,>(rec: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(rec).filter(([k]) => k !== BIZDEV_CODE));
   // OFF면 임원(0001)의 계정별 예산을 'OFF 버전(plan.bizDevOff)'으로 치환(없으면 0원에서 시작 — 경영지원이 OFF 원장에서 채워 올린다)하고,
   // 임원 목표매출(사업개발 매출)은 0원 — 전체 목표매출·사업개발 카드·손익 매출에서 빠진다.
   // 화면 집계용이라 저장 원본은 그대로(목표매출 수정 화면은 서버에서 부서 자료를 따로 불러온다)
@@ -189,7 +187,7 @@ export function UnifiedDashboard({
       ? departments
       : departments.map((d) => (d.code === BIZDEV_CODE ? { ...d, accounts: plan?.bizDevOff?.accounts?.length ? plan.bizDevOff.accounts : zeroAccounts(d.accounts), salesForecastRows: [] } : d));
   const budgetPrior = { ...prior2026, ...(plan?.prior2026 ?? {}) };
-  const visibleBudgetPrior = bcOn ? budgetPrior : omitBizdev(budgetPrior);
+  const visibleBudgetPrior = budgetPrior; // 임원 2026 추정은 ON/OFF 모두 표시(요청: OFF에서도 '—' 대신 값·증감률)
 
   const deptMeta = tab.startsWith("dept-") ? metas.find((m) => `dept-${m.code}` === tab) : undefined;
   const conn = error

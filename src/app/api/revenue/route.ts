@@ -46,6 +46,7 @@ export const PATCH = handle(async (request: Request) => {
     ...(body.pnl2026 ? { pnl2026: body.pnl2026 } : {}),
     ...(body.sgaCompare ? { sgaCompare: body.sgaCompare } : {}),
     ...(body.bizDevOff ? { bizDevOff: body.bizDevOff } : {}),
+    ...(body.erpOverride !== undefined ? { erpOverride: body.erpOverride } : {}),
     ...(body.rowOrder ? { rowOrder: body.rowOrder } : {}),
     ...(body.rowLabels ? { rowLabels: body.rowLabels } : {}),
     ...(body.rowHidden ? { rowHidden: body.rowHidden } : {}),

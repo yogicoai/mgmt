@@ -347,7 +347,7 @@ export function PnlOverview({
 
   const rows = useMemo<PnlRow[]>(() => {
     const { values } = channelTotals(departments, channels);
-    const revenue = revenueMetrics(values, plan.fees).net;
+    const revenue = revenueMetrics(values, plan.fees, plan.erpOverride).net;
     // 원가율이 있으면 매출원가 = 매출액 × 원가율(월별 자동), 없으면 제품·상품 수동입력 합
     const rate = plan.cogsRate ?? null;
     const cogs = rate != null ? revenue.map((v) => Math.round(v * rate)) : MONTHS.map((_, m) => plan.cogs.reduce((s, r) => s + (r.values[m] || 0), 0));

@@ -13,6 +13,7 @@ import { ConfirmDialog, NameDialog, OrderSaveBar, StatCard, useUi } from "../ui"
 import { ActualsPanel } from "./ActualsPanel";
 import { DeptSalesOverview } from "./DeptSalesOverview";
 import { PlanRowDialog } from "./PlanRowDialog";
+import { ErpOverrideDialog } from "./ErpOverrideDialog";
 
 interface PlanRow {
   id: string; // 순서·구분명 저장용(연도 안에서 유일)
@@ -54,6 +55,7 @@ export function RevenueOverview({
 }) {
   const [dept, setDept] = useState("all");
   const [feeIndex, setFeeIndex] = useState<number | null>(null);
+  const [erpEdit, setErpEdit] = useState(false); // (ERP) 2027 목표 매출액 월별 직접 입력 창
   const { notify } = useUi();
   // 매출 예산안 — 연도마다 접고 펼친다. 접으면 손익 매출·ERP 매출만(구분 - 2026 손익 - 2026 ERP - 2027 손익 - 2027 ERP)
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -69,7 +71,7 @@ export function RevenueOverview({
   // 이 화면(목표매출)에 보이는 부서 이름은 salesDeptName — 임원은 사업개발로 보이고 불러오고 저장하는 부서코드는 그대로
   const { values, sources, unmatched } = useMemo(() => channelTotals(departments.map((d) => ({ ...d, name: salesDeptName(d) })), channels), [departments, channels]);
   const names = useMemo(() => kindNames(channels, plan), [channels, plan]);
-  const metrics = revenueMetrics(values, plan.fees);
+  const metrics = revenueMetrics(values, plan.fees, plan.erpOverride);
   // 카드용 — 채널 연간 합계, 채널 이름(매출 예산안에서 고친 이름)
   const channelSum = (key: string) => sum(values[key] ?? []);
   const channelName = (key: string) => {
@@ -164,6 +166,17 @@ export function RevenueOverview({
     // 올해 수수료·채널은 합계에 들어가므로 금액이 남아 있으면 지울 수 없다(전년 줄은 참고값이라 바로)
     if (yearKey === y27 && (row.type === "fee" || row.type === "channel") && row.total) return notify(`‘${row.label}’에 금액이 남아 있어 삭제할 수 없습니다. 금액을 0으로 만든 뒤 삭제해 주세요.`, true);
     setRemoving({ yearKey, row });
+  };
+  // 수수료 섹션에 행 추가 — 추가 행은 줄을 눌러 월별 금액 입력, [수정]에서 이름 변경·삭제, 수수료 합계에 자동 합산(기존 수수료 줄과 동일)
+  const addFee = async () => {
+    if (plan.fees.length >= 30) return notify("수수료 행은 최대 30개까지입니다.", true);
+    const input = window.prompt("추가할 수수료 행 이름을 입력하세요", "새 수수료");
+    if (input === null) return; // 취소
+    const label = input.trim().slice(0, 100) || "새 수수료";
+    const key = `fee-${Date.now().toString(36)}`;
+    if (await patchPlan({ fees: [...plan.fees, { key, label, values: Array(12).fill(0) }] }, `‘${label}’ 수수료 행을 추가했습니다. 줄을 눌러 월별 금액을 입력하세요.`)) {
+      setOpen((o) => ({ ...o, [y27]: true })); // 추가한 줄이 보이게 2027 펼치기
+    }
   };
 
   const dragProps = (yearKey: string, id: string, ids: string[]) =>
@@ -299,6 +312,9 @@ export function RevenueOverview({
                     {anyOpen ? "모두 접기 ▴" : "모두 펼치기 ▾"}
                   </button>
                 )}
+                <button type="button" onClick={() => void addFee()} title="2027 수수료 섹션에 행을 추가합니다 — 추가 후 줄을 눌러 월별 금액 입력, [수정]에서 이름 변경·삭제">
+                  수수료 행 추가
+                </button>
                 <button
                   type="button"
                   className="primary"
@@ -371,6 +387,16 @@ export function RevenueOverview({
                           >
                             {r.label} ✎
                           </button>
+                        ) : r.type === "erp" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!suppressClick.current) setErpEdit(true);
+                            }}
+                            title="2027 목표 매출액 월별 직접 입력(비우면 채널 자동 합계)"
+                          >
+                            {r.label} ✎{metrics.erpOverridden ? " (직접입력)" : ""}
+                          </button>
                         ) : (
                           r.label
                         )}
@@ -391,6 +417,7 @@ export function RevenueOverview({
         </>
       )}
       {feeIndex !== null && <PlanRowDialog plan={plan} field="fees" index={feeIndex} name={plan.rowLabels?.[y27]?.[`fee:${plan.fees[feeIndex].key}`]} onSaved={onPlanSaved} onClose={() => setFeeIndex(null)} />}
+      {erpEdit && <ErpOverrideDialog plan={plan} autoErp={metrics.channelErp} onSaved={onPlanSaved} onClose={() => setErpEdit(false)} />}
       {removing && (
         <ConfirmDialog
           title="구분 삭제"
