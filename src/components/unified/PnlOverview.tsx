@@ -419,24 +419,26 @@ export function PnlOverview({
   const [savingSga, setSavingSga] = useState(false);
   const [sgaDept, setSgaDept] = useState("임원"); // 부서별 상세 탭에서 선택된 부서
   const sgaRows = plan.sgaCompare?.rows?.length ? plan.sgaCompare.rows : SGA_COMPARE_DEFAULT;
-  // 사업개발(BC) OFF — 화면·기능은 ON과 동일하게 두고 임원 2027 예산 '수치만' 라이브 OFF 버전(plan.bizDevOff)으로 치환.
-  // 기본 0, 경영지원이 임원 OFF 원장에서 입력한 값(계정명으로 매칭). 2026(예산·실적)은 역사값이라 그대로.
+  // 사업개발(BC) OFF — 임원 OFF 예산이 '편집됨'(plan.deptOff["0001"] 또는 구 bizDevOff)이면 그 값으로 치환, 아니면 ON 그대로(복사 시작).
+  // 다른 부서 OFF는 메인 화면(전체 예산 현황·손익)에 반영되고, 이 판관비 팝업은 임원 기준 참고표(계정명으로 매칭). 2026(예산·실적)은 역사값이라 그대로.
+  const imOffAccounts = !bcOn ? (plan.deptOff?.["0001"]?.accounts ?? plan.bizDevOff?.accounts) : undefined;
+  const imOffEdited = Boolean(imOffAccounts?.length);
   const offImwonByAcct: Record<string, number> = {};
-  if (!bcOn) for (const a of plan.bizDevOff?.accounts ?? []) offImwonByAcct[a.name] = (offImwonByAcct[a.name] ?? 0) + accountsTotal([a]);
+  if (imOffEdited) for (const a of imOffAccounts!) offImwonByAcct[a.name] = (offImwonByAcct[a.name] ?? 0) + accountsTotal([a]);
   const offImwonBudget = Object.values(offImwonByAcct).reduce((s, v) => s + v, 0);
-  const visibleSgaRows = bcOn ? sgaRows : sgaRows.map((r) => (r.dept === "임원" ? { ...r, budget2027: offImwonBudget } : r));
-  const visibleSgaDepts = SGA_DEPTS; // OFF에서도 임원 유지(제거하지 않음)
+  const visibleSgaRows = !imOffEdited ? sgaRows : sgaRows.map((r) => (r.dept === "임원" ? { ...r, budget2027: offImwonBudget } : r));
+  const visibleSgaDepts = SGA_DEPTS; // 전 부서 유지(제거하지 않음)
   const activeSgaDept = sgaDept;
-  const visibleSgaAccounts: [string, number, number][] = bcOn
+  const visibleSgaAccounts: [string, number, number][] = !imOffEdited
     ? SGA_ACCOUNTS
     : SGA_ACCOUNTS.map(([acct, actual, budget]) => {
         const im = SGA_DEPT_DETAIL["임원"]?.find(([a]) => a === acct);
         return [acct, actual, budget - (im?.[2] ?? 0) + (offImwonByAcct[acct] ?? 0)] as [string, number, number];
       });
-  // 임원 부서별 상세 — OFF면 2027만 OFF 버전 값(계정명 매칭, 없으면 0), 2026은 역사값 유지
+  // 임원 부서별 상세 — 임원 OFF 편집 시 2027만 OFF 값(계정명 매칭), 아니면 ON 그대로
   const sgaDeptDetail = (dept: string): [string, number, number][] => {
     const base = SGA_DEPT_DETAIL[dept] ?? [];
-    return bcOn || dept !== "임원" ? base : base.map(([acct, a26]) => [acct, a26, offImwonByAcct[acct] ?? 0] as [string, number, number]);
+    return !imOffEdited || dept !== "임원" ? base : base.map(([acct, a26]) => [acct, a26, offImwonByAcct[acct] ?? 0] as [string, number, number]);
   };
   const enterEditSga = () => {
     setSgaDraft(sgaRows.map((r) => ({ budget2026: String(r.budget2026), actual2026: String(r.actual2026), note: r.note })));

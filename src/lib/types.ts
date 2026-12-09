@@ -154,7 +154,8 @@ export interface RevenuePlan {
   pnl2026?: Record<string, number>; // 손익 기준 예산안 2026(전년) 열 수정값 — 경영지원이 항목명(계정/매출액 등)별로 덮어쓴 값. 없으면 원본 손익표(pnlPrior) 사용
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>; // 부서별 상단 카드 수정(경영지원) — 부서코드 → 카드키(annual/monthly/inputCount/change/status) → {라벨, 값, 설명, accounts(연간 예산 합산 계정명들; 없으면 전 계정), negate(대비 음수 표시)}. 비면 자동
   sgaCompare?: { rows: SgaCompareRow[] }; // 2027 손익 탭 '판관비 예산비교' 표(경영지원 수정) — 비면 기본 시드값(엑셀) 사용
-  bizDevOff?: { accounts: BudgetAccount[] }; // 사업개발(BC) OFF용 임원 계정별 예산 — 토글 OFF면 전 화면에서 임원 자리에 이 값을 쓴다(없으면 임원 원본 복사로 시작)
+  bizDevOff?: { accounts: BudgetAccount[] }; // (구버전) 임원 OFF 예산 — deptOff["0001"]로 통합, 읽기 호환용
+  deptOff?: Record<string, { accounts: BudgetAccount[] }>; // 부서별 OFF 계정별 예산(사업개발 토글 OFF 시) — 부서코드 → {accounts}. 없으면 ON 값 복사로 시작, 경영지원이 부서별로 차이만 수정
   erpOverride?: number[] | null; // (ERP) 2027 목표 매출액 월별 직접 입력값(경영지원) — 넣으면 채널 자동 합계 대신 이 값을 쓴다(길이 12). null/없음 = 자동 합계
   rowOrder?: Record<string, string[]>; // 매출 예산안 줄 순서(연도별) — 경영지원이 꾹 눌러 끌어서 바꾼 것
   rowLabels?: Record<string, Record<string, string>>; // 매출 예산안 구분명(연도별, 줄 id → 고친 이름). 채널은 저장된 매출 구분을 그대로 두고 표시만 바뀐다

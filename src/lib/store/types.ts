@@ -15,7 +15,8 @@ export interface PlanPatch {
   pnl2026?: Record<string, number>;
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>;
   sgaCompare?: { rows: SgaCompareRow[] };
-  bizDevOff?: { accounts: BudgetAccount[] }; // 사업개발(BC) OFF용 임원 계정별 예산
+  bizDevOff?: { accounts: BudgetAccount[] }; // (구버전) 임원 OFF 예산
+  deptOff?: Record<string, { accounts: BudgetAccount[] }>; // 부서별 OFF 계정별 예산(부서코드 → {accounts})
   erpOverride?: number[] | null; // (ERP) 2027 목표 매출액 월별 직접 입력(길이 12) · null = 자동 합계로 되돌림
   rowOrder?: Record<string, string[]>;
   rowLabels?: Record<string, Record<string, string>>;

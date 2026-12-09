@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { activeChannels, zeroAccounts } from "@/lib/budget";
+import { activeChannels } from "@/lib/budget";
 import { api, formatTime } from "@/lib/client";
 import type { Channel, DepartmentDoc, DeptMeta, PnlPrior, Revenue2026Row, RevenuePlan, StorageKind, SyncInfo } from "@/lib/types";
 import { UserMenu, useUi, type Viewer } from "../ui";
@@ -178,14 +178,18 @@ export function UnifiedDashboard({
     window.scrollTo({ top: 0 });
   };
 
-  // OFF면 임원(0001)의 계정별 예산을 'OFF 버전(plan.bizDevOff)'으로 치환(없으면 0원에서 시작 — 경영지원이 OFF 원장에서 채워 올린다)하고,
-  // 임원 목표매출(사업개발 매출)은 0원 — 전체 목표매출·사업개발 카드·손익 매출에서 빠진다.
-  // 화면 집계용이라 저장 원본은 그대로(목표매출 수정 화면은 서버에서 부서 자료를 따로 불러온다)
+  // OFF면 각 부서의 계정별 예산을 'OFF 버전(plan.deptOff[부서코드])'으로 치환 — 없으면 ON 값 복사(= 그대로)로 시작(경영지원이 부서별로 차이만 수정).
+  // 임원(0001)의 목표매출(사업개발 매출)은 OFF 시 0원 — 전체 목표매출·사업개발 카드·손익 매출에서 빠진다.
+  // 화면 집계용이라 저장 원본(departments)은 그대로(목표매출 수정 화면은 서버에서 부서 자료를 따로 불러온다)
   const visibleDepartments = !departments
     ? []
     : bcOn
       ? departments
-      : departments.map((d) => (d.code === BIZDEV_CODE ? { ...d, accounts: plan?.bizDevOff?.accounts?.length ? plan.bizDevOff.accounts : zeroAccounts(d.accounts), salesForecastRows: [] } : d));
+      : departments.map((d) => {
+          const saved = plan?.deptOff?.[d.code]?.accounts ?? (d.code === BIZDEV_CODE ? plan?.bizDevOff?.accounts : undefined);
+          const accounts = saved?.length ? saved : d.accounts; // 복사 시작: 미편집이면 ON 그대로
+          return d.code === BIZDEV_CODE ? { ...d, accounts, salesForecastRows: [] } : { ...d, accounts };
+        });
   const budgetPrior = { ...prior2026, ...(plan?.prior2026 ?? {}) };
   const visibleBudgetPrior = budgetPrior; // 임원 2026 추정은 ON/OFF 모두 표시(요청: OFF에서도 '—' 대신 값·증감률)
 
@@ -221,7 +225,7 @@ export function UnifiedDashboard({
             onClick={toggleBc}
             role="switch"
             aria-checked={bcOn}
-            title="사업개발(BC) 포함/제외 — 끄면 사업개발(임원) 매출·예산이 0원이 되고, 임원 OFF 예산에 경영지원이 금액을 채워 올릴 수 있습니다(스위치 위치는 이 브라우저에만 기억)"
+            title="사업개발(BC) 포함/제외 — 끄면 전 부서가 OFF 예산 버전으로 전환됩니다(ON 값 복사로 시작, 부서별로 따로 수정 가능). 사업개발(임원) 매출은 0으로 빠집니다. (스위치 위치는 이 브라우저에만 기억)"
           >
             <span className="bc-label">사업개발(BC)</span>
             <span className="bc-switch" aria-hidden="true">

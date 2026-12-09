@@ -5,7 +5,6 @@ import { useDepartment } from "@/hooks/useDepartment";
 import { useHiddenAccounts } from "@/hooks/useHiddenAccounts";
 import { useReviews } from "@/hooks/useReviews";
 import { api } from "@/lib/client";
-import { zeroAccounts } from "@/lib/budget";
 import type { BudgetAccount, DepartmentDoc, DeptCardOverride, DeptMeta, RevenuePlan } from "@/lib/types";
 import { BudgetLedger } from "../budget/BudgetLedger";
 import { DeptBanners } from "../budget/DeptBanners";
@@ -22,7 +21,7 @@ export function DeptLedgerTab({ meta, year, onSaved, prior2026Auto, prior2026, c
   const hiddenAccounts = useHiddenAccounts(meta.code);
   const { doc, update, statusLabel, saveNow, setClosed } = state;
   const editable = Boolean(doc && !doc.closed);
-  const offMode = bcOn === false && meta.code === BIZDEV_CODE; // 사업개발(BC) OFF면 임원은 별도 OFF 예산을 입력
+  const offMode = bcOn === false; // 사업개발(BC) OFF면 모든 부서가 각자 OFF 예산(ON과 별개)을 쓴다
 
   const toggleClosed = async () => {
     if (!doc) return;
@@ -36,7 +35,7 @@ export function DeptLedgerTab({ meta, year, onSaved, prior2026Auto, prior2026, c
     }
   };
 
-  if (offMode) return <BizDevOffLedger meta={meta} baseDoc={doc} loadError={state.loadError} plan={plan ?? null} onPlanSaved={onPlanSaved} viewer={viewer} prior2026Auto={prior2026Auto} prior2026={prior2026} cardOverrides={cardOverrides} />;
+  if (offMode) return <OffLedger meta={meta} baseDoc={doc} loadError={state.loadError} plan={plan ?? null} onPlanSaved={onPlanSaved} viewer={viewer} prior2026Auto={prior2026Auto} prior2026={prior2026} cardOverrides={cardOverrides} />;
 
   return (
     <>
@@ -96,8 +95,8 @@ export function DeptLedgerTab({ meta, year, onSaved, prior2026Auto, prior2026, c
   );
 }
 
-// 사업개발(BC) OFF 전용 임원 계정별 예산 — 같은 원장 UI지만 plan.bizDevOff 에 자동 저장(ON 원장과 별개). 처음엔 0원에서 시작하고 경영지원이 채워 올린다.
-function BizDevOffLedger({ meta, baseDoc, loadError, plan, onPlanSaved, viewer, prior2026Auto, prior2026, cardOverrides }: { meta: DeptMeta; baseDoc: DepartmentDoc | null; loadError: string | null; plan: RevenuePlan | null; onPlanSaved?: (plan: RevenuePlan) => void; viewer: Viewer; prior2026Auto: number; prior2026: number | null; cardOverrides: Record<string, DeptCardOverride> | null }) {
+// 부서별 OFF 전용 계정별 예산 — 같은 원장 UI지만 plan.deptOff[부서코드] 에 자동 저장(ON 원장과 별개). 처음엔 ON 값 복사로 시작하고 경영지원이 차이만 수정한다.
+function OffLedger({ meta, baseDoc, loadError, plan, onPlanSaved, viewer, prior2026Auto, prior2026, cardOverrides }: { meta: DeptMeta; baseDoc: DepartmentDoc | null; loadError: string | null; plan: RevenuePlan | null; onPlanSaved?: (plan: RevenuePlan) => void; viewer: Viewer; prior2026Auto: number; prior2026: number | null; cardOverrides: Record<string, DeptCardOverride> | null }) {
   const { notify } = useUi();
   const [accounts, setAccounts] = useState<BudgetAccount[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -109,7 +108,8 @@ function BizDevOffLedger({ meta, baseDoc, loadError, plan, onPlanSaved, viewer, 
   useEffect(() => {
     if (!inited.current && baseDoc) {
       inited.current = true;
-      const src = plan?.bizDevOff?.accounts?.length ? plan.bizDevOff.accounts : zeroAccounts(baseDoc.accounts);
+      const savedOff = plan?.deptOff?.[meta.code]?.accounts ?? (meta.code === BIZDEV_CODE ? plan?.bizDevOff?.accounts : undefined);
+      const src = savedOff?.length ? savedOff : baseDoc.accounts; // 복사 시작: 미편집이면 ON 값 복사
       setAccounts(src.map((a) => ({ ...a, rows: a.rows.map((r) => ({ ...r, values: [...r.values] })) })));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,7 +120,8 @@ function BizDevOffLedger({ meta, baseDoc, loadError, plan, onPlanSaved, viewer, 
     if (!p) return;
     setSaving(true);
     try {
-      const { plan: np } = await api<{ plan: RevenuePlan }>("/api/revenue", { method: "PATCH", body: JSON.stringify({ revision: p.revision, bizDevOff: { accounts: next } }) });
+      const deptOff = { ...(p.deptOff ?? {}), [meta.code]: { accounts: next } }; // 다른 부서 OFF 예산은 보존하고 이 부서만 갱신
+      const { plan: np } = await api<{ plan: RevenuePlan }>("/api/revenue", { method: "PATCH", body: JSON.stringify({ revision: p.revision, deptOff }) });
       onPlanSaved?.(np);
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), true);
@@ -149,7 +150,7 @@ function BizDevOffLedger({ meta, baseDoc, loadError, plan, onPlanSaved, viewer, 
           <h2>
             {meta.name} 계정별 예산 <span className="bc-off-tag">사업개발(BC) OFF 버전</span>
           </h2>
-          <span className="muted">사업개발(BC) 스위치가 OFF일 때 쓰는 임원 예산 · 여기 입력값이 OFF 집계에 반영됩니다(ON 값과 별개)</span>
+          <span className="muted">사업개발(BC) 스위치가 OFF일 때 쓰는 {meta.name} 예산 · 여기 입력값이 OFF 집계에 반영됩니다(ON 값과 별개)</span>
         </div>
         <div className="actions">
           <span className="muted">{saving ? "저장 중…" : "자동 저장"}</span>
@@ -157,7 +158,7 @@ function BizDevOffLedger({ meta, baseDoc, loadError, plan, onPlanSaved, viewer, 
       </div>
       <div className="banner info">
         <span>
-          지금은 <b>사업개발(BC) OFF</b> 상태라 임원 예산을 따로 입력합니다. <b>처음엔 0원에서 시작</b>하고, 경영지원이 금액을 입력하면 자동 저장되어 OFF일 때 전 화면 집계에 더해집니다. (스위치를 켜면 기존 ON 예산으로 돌아갑니다.)
+          지금은 <b>사업개발(BC) OFF</b> 상태라 {meta.name} 예산을 따로 관리합니다. <b>처음엔 ON 값 복사로 시작</b>하고, 경영지원이 고친 값은 자동 저장되어 OFF일 때 전 화면 집계에 반영됩니다. (스위치를 켜면 기존 ON 예산으로 돌아갑니다.)
         </span>
       </div>
       <BudgetLedger doc={doc} editable={viewer.isAdmin} statusLabel={saving ? "저장 중" : ""} onAccountsChange={onAccountsChange} isAdmin={viewer.isAdmin} master={viewer.master} prior2026Auto={prior2026Auto} prior2026={prior2026} cardOverrides={cardOverrides} />
