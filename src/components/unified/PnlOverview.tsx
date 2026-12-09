@@ -419,29 +419,19 @@ export function PnlOverview({
   const [savingSga, setSavingSga] = useState(false);
   const [sgaDept, setSgaDept] = useState("임원"); // 부서별 상세 탭에서 선택된 부서
   const sgaRows = plan.sgaCompare?.rows?.length ? plan.sgaCompare.rows : SGA_COMPARE_DEFAULT;
-  // 사업개발(BC) OFF — 임원 OFF 예산이 '편집됨'(plan.deptOff["0001"] 또는 구 bizDevOff)이면 그 값으로 치환, 아니면 ON 그대로(복사 시작).
-  // 다른 부서 OFF는 메인 화면(전체 예산 현황·손익)에 반영되고, 이 판관비 팝업은 임원 기준 참고표(계정명으로 매칭). 2026(예산·실적)은 역사값이라 그대로.
-  const imOffAccounts = !bcOn ? (plan.deptOff?.["0001"]?.accounts ?? plan.bizDevOff?.accounts) : undefined;
-  const imOffEdited = Boolean(imOffAccounts?.length);
-  const offImwonByAcct: Record<string, number> = {};
-  if (imOffEdited) for (const a of imOffAccounts!) offImwonByAcct[a.name] = (offImwonByAcct[a.name] ?? 0) + accountsTotal([a]);
-  const offImwonBudget = Object.values(offImwonByAcct).reduce((s, v) => s + v, 0);
-  const visibleSgaRows = !imOffEdited ? sgaRows : sgaRows.map((r) => (r.dept === "임원" ? { ...r, budget2027: offImwonBudget } : r));
-  const visibleSgaDepts = SGA_DEPTS; // 전 부서 유지(제거하지 않음)
+  // 팝업 2027 예산 = 라이브 부서별 판관비(손익과 동일: hiddenInPnl 제외·물류 제외)에 연동 → 사업개발(BC) ON/OFF가 자동 반영(departments=visibleDepartments).
+  const deptSga2027: Record<string, number> = {};
+  for (const d of departments) if (inBudgetTotal(d.code)) deptSga2027[d.name] = accountsTotal(d.accounts.filter((a) => !hiddenInPnl(hidden, a.name)));
+  const visibleSgaRows = sgaRows.map((r) => ({ ...r, budget2027: deptSga2027[r.dept] ?? r.budget2027 }));
+  const visibleSgaDepts = SGA_DEPTS;
   const activeSgaDept = sgaDept;
-  const visibleSgaAccounts: [string, number, number][] = !imOffEdited
-    ? SGA_ACCOUNTS
-    : SGA_ACCOUNTS.map(([acct, actual, budget]) => {
-        const im = SGA_DEPT_DETAIL["임원"]?.find(([a]) => a === acct);
-        return [acct, actual, budget - (im?.[2] ?? 0) + (offImwonByAcct[acct] ?? 0)] as [string, number, number];
-      });
-  // 임원 부서별 상세 — 임원 OFF 편집 시 2027만 OFF 값(계정명 매칭), 아니면 ON 그대로
-  const sgaDeptDetail = (dept: string): [string, number, number][] => {
-    const base = SGA_DEPT_DETAIL[dept] ?? [];
-    return !imOffEdited || dept !== "임원" ? base : base.map(([acct, a26]) => [acct, a26, offImwonByAcct[acct] ?? 0] as [string, number, number]);
-  };
+  // 주요증감내역 — ON은 note, OFF는 noteOff(별도 입력). 수정도 켜진 상태(ON/OFF)에 맞춰 저장된다.
+  const noteOf = (r: SgaCompareRow) => (bcOn ? r.note : r.noteOff ?? "");
+  // 계정별 전체 비교·부서별 상세는 엑셀 기준 고정 참고표(연동은 '부서별 비교 요약' 기준)
+  const visibleSgaAccounts: [string, number, number][] = SGA_ACCOUNTS;
+  const sgaDeptDetail = (dept: string): [string, number, number][] => SGA_DEPT_DETAIL[dept] ?? [];
   const enterEditSga = () => {
-    setSgaDraft(sgaRows.map((r) => ({ budget2026: String(r.budget2026), actual2026: String(r.actual2026), note: r.note })));
+    setSgaDraft(sgaRows.map((r) => ({ budget2026: String(r.budget2026), actual2026: String(r.actual2026), note: bcOn ? r.note : r.noteOff ?? "" })));
     setEditingSga(true);
   };
   const setSgaField = (i: number, f: "budget2026" | "actual2026" | "note", v: string) => setSgaDraft((d) => d.map((r, j) => (j === i ? { ...r, [f]: v } : r)));
@@ -450,8 +440,9 @@ export function PnlOverview({
       dept: r.dept,
       budget2026: Math.round(sgaNum(sgaDraft[i]?.budget2026 ?? "")),
       actual2026: Math.round(sgaNum(sgaDraft[i]?.actual2026 ?? "")),
-      budget2027: r.budget2027, // 2027 예산·부서는 고정(요청: 2026 예산·예상실적·주요증감내역만 수정)
-      note: (sgaDraft[i]?.note ?? "").trim(),
+      budget2027: r.budget2027, // 2027 예산은 라이브 판관비에 연동(저장값은 보존만)
+      note: bcOn ? (sgaDraft[i]?.note ?? "").trim() : r.note ?? "", // ON일 때만 note 수정
+      noteOff: bcOn ? r.noteOff ?? "" : (sgaDraft[i]?.note ?? "").trim(), // OFF일 때만 noteOff 수정
     }));
     if (rows.some((r) => r.budget2026 < 0 || r.actual2026 < 0)) return notify("금액은 0 이상이어야 합니다.", true);
     setSavingSga(true);
@@ -767,7 +758,7 @@ export function PnlOverview({
               {sgaTab === "부서별 비교 요약" ? (
                 <>
                   <p className="sga-cap">
-                    <span className="sga-cap-right">단위: 원 · 7개 부서 · <b>2026 예산·예상실적·주요증감내역만 수정</b>(집행률·증감액·증감률·구분 자동)</span>
+                    <span className="sga-cap-right">단위: 원 · 7개 부서 · <b>2027 예산은 부서 예산에 자동 연동</b>(사업개발 ON/OFF 반영) · 2026 예산·예상실적·주요증감내역(ON/OFF 각각)만 수정</span>
                   </p>
                   <div className="sga-scroll">
                     <table className="sga-table">
@@ -831,7 +822,7 @@ export function PnlOverview({
                                 <span className={pos ? "sga-chip up" : "sga-chip down"}>{d.kind}</span>
                               </td>
                               <td className="sga-note sga-edit-col">
-                                {editingSga ? <AutoNote value={sgaDraft[i]?.note ?? ""} ariaLabel={`${r.dept} 주요증감내역`} onChange={(v) => setSgaField(i, "note", v)} /> : r.note}
+                                {editingSga ? <AutoNote value={sgaDraft[i]?.note ?? ""} ariaLabel={`${r.dept} 주요증감내역`} onChange={(v) => setSgaField(i, "note", v)} /> : noteOf(r)}
                               </td>
                             </tr>
                           );

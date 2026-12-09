@@ -64,7 +64,7 @@ export const planPatchSchema = z
     prior2026: z.record(z.string().regex(/^\d{4}$/), amount.refine((v) => v >= 0)).optional(), // 팀별 2026 추정실적 입력(부서코드 → 연 금액)
     pnl2026: z.record(z.string().min(1).max(100), amount).optional(), // 손익 기준 예산안 2026 열 수정(항목명 → 금액, 영업손익 등 음수 허용)
     sgaCompare: z
-      .object({ rows: z.array(z.object({ dept: z.string().min(1).max(40), budget2026: amount.refine((v) => v >= 0), actual2026: amount.refine((v) => v >= 0), budget2027: amount.refine((v) => v >= 0), note: z.string().max(2000) })).max(30) })
+      .object({ rows: z.array(z.object({ dept: z.string().min(1).max(40), budget2026: amount.refine((v) => v >= 0), actual2026: amount.refine((v) => v >= 0), budget2027: amount.refine((v) => v >= 0), note: z.string().max(2000), noteOff: z.string().max(2000).optional() })).max(30) })
       .optional(), // 판관비 예산비교 표(부서별 2026 예산·예상실적·2027 예산·주요증감내역)
     bizDevOff: z.object({ accounts: z.array(accountSchema).max(100) }).optional(), // (구버전) 임원 OFF 예산
     deptOff: z.record(z.string().regex(/^\d{4}$/), z.object({ accounts: z.array(accountSchema).max(100) })).optional(), // 부서별 OFF 계정별 예산(부서코드 → {accounts})

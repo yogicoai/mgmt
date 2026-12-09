@@ -142,7 +142,7 @@ export interface FeeRow {
 export type DeptCardOverride = { label?: string; value?: string; note?: string; accounts?: string[]; negate?: boolean };
 
 // 2027 손익 탭 '판관비 예산비교'(부서별 비교 요약) 한 줄 — 집행률·증감액·증감률·구분은 수치에서 자동계산
-export type SgaCompareRow = { dept: string; budget2026: number; actual2026: number; budget2027: number; note: string };
+export type SgaCompareRow = { dept: string; budget2026: number; actual2026: number; budget2027: number; note: string; noteOff?: string }; // note=ON 주요증감내역, noteOff=사업개발(BC) OFF용 주요증감내역
 
 export interface RevenuePlan {
   _id: string; // `${year}`
