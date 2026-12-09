@@ -419,17 +419,31 @@ export function PnlOverview({
   const [savingSga, setSavingSga] = useState(false);
   const [sgaDept, setSgaDept] = useState("임원"); // 부서별 상세 탭에서 선택된 부서
   const sgaRows = plan.sgaCompare?.rows?.length ? plan.sgaCompare.rows : SGA_COMPARE_DEFAULT;
-  // 팝업 2027 예산 = 라이브 부서별 판관비(손익과 동일: hiddenInPnl 제외·물류 제외)에 연동 → 사업개발(BC) ON/OFF가 자동 반영(departments=visibleDepartments).
-  const deptSga2027: Record<string, number> = {};
-  for (const d of departments) if (inBudgetTotal(d.code)) deptSga2027[d.name] = accountsTotal(d.accounts.filter((a) => !hiddenInPnl(hidden, a.name)));
+  // 팝업 금액 전부 라이브 연동(사업개발 ON/OFF 자동 반영) — 손익과 동일(hiddenInPnl 제외·물류 제외), 계정명으로 매칭. 2026(예산·예상실적)은 엑셀 참고값 유지.
+  const deptSga2027: Record<string, number> = {}; // 부서명 → 2027 판관비
+  const compByAcct: Record<string, number> = {}; // 계정명 → 전사 2027 합계
+  const deptAcctLive: Record<string, Record<string, number>> = {}; // 부서명 → 계정명 → 2027
+  for (const d of departments) {
+    if (!inBudgetTotal(d.code)) continue;
+    const perAcct: Record<string, number> = (deptAcctLive[d.name] = {});
+    let total = 0;
+    for (const a of d.accounts) {
+      if (hiddenInPnl(hidden, a.name)) continue;
+      const t = accountsTotal([a]);
+      total += t;
+      compByAcct[a.name] = (compByAcct[a.name] ?? 0) + t;
+      perAcct[a.name] = (perAcct[a.name] ?? 0) + t;
+    }
+    deptSga2027[d.name] = total;
+  }
   const visibleSgaRows = sgaRows.map((r) => ({ ...r, budget2027: deptSga2027[r.dept] ?? r.budget2027 }));
   const visibleSgaDepts = SGA_DEPTS;
   const activeSgaDept = sgaDept;
   // 주요증감내역 — ON은 note, OFF는 noteOff(별도 입력). 수정도 켜진 상태(ON/OFF)에 맞춰 저장된다.
   const noteOf = (r: SgaCompareRow) => (bcOn ? r.note : r.noteOff ?? "");
-  // 계정별 전체 비교·부서별 상세는 엑셀 기준 고정 참고표(연동은 '부서별 비교 요약' 기준)
-  const visibleSgaAccounts: [string, number, number][] = SGA_ACCOUNTS;
-  const sgaDeptDetail = (dept: string): [string, number, number][] => SGA_DEPT_DETAIL[dept] ?? [];
+  // 계정별 전체 비교·부서별 상세도 라이브 2027에 연동(없으면 엑셀 참고값)
+  const visibleSgaAccounts: [string, number, number][] = SGA_ACCOUNTS.map(([name, a26, b27]) => [name, a26, compByAcct[name] ?? b27]);
+  const sgaDeptDetail = (dept: string): [string, number, number][] => (SGA_DEPT_DETAIL[dept] ?? []).map(([name, a26, b27]) => [name, a26, deptAcctLive[dept]?.[name] ?? b27] as [string, number, number]);
   const enterEditSga = () => {
     setSgaDraft(sgaRows.map((r) => ({ budget2026: String(r.budget2026), actual2026: String(r.actual2026), note: bcOn ? r.note : r.noteOff ?? "" })));
     setEditingSga(true);
