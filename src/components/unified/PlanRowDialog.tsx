@@ -52,7 +52,7 @@ export function PlanRowDialog({ plan, field, index, name, onSaved, onClose }: { 
         {values.map((v, m) => (
           <label key={m}>
             {MONTHS[m]}
-            <MoneyInput value={v} label={`${row.label} ${MONTHS[m]}`} onCommit={(value) => setValues((list) => list.map((x, k) => (k === m ? Math.max(0, value) : x)))} />
+            <MoneyInput value={v} label={`${row.label} ${MONTHS[m]}`} onCommit={(value) => setValues((list) => list.map((x, k) => (k === m ? (field === "fees" ? value : Math.max(0, value)) : x)))} />
           </label>
         ))}
       </div>

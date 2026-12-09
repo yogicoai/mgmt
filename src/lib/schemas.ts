@@ -49,6 +49,8 @@ export const departmentPatchSchema = z
 const planRows = z
   .array(z.object({ key: z.string().max(50), label: z.string().max(100), values: z.array(amount.refine((v) => v >= 0)).length(12) }))
   .max(30);
+// 수수료 행 — 음수 허용(수수료 조정·환급 등 경영지원 입력). 매출원가(cogs)는 planRows(0 이상) 유지
+const feeRows = z.array(z.object({ key: z.string().max(50), label: z.string().max(100), values: months })).max(30);
 
 const yearKey = z.string().regex(/^\d{4}$/);
 
@@ -56,7 +58,7 @@ const yearKey = z.string().regex(/^\d{4}$/);
 export const planPatchSchema = z
   .object({
     revision: z.number().int().min(0),
-    fees: planRows.optional(),
+    fees: feeRows.optional(), // 수수료 — 음수 허용
     cogs: planRows.optional(),
     cogsRate: z.number().min(0).max(1).nullable().optional(), // 원가율(0~1), null = 해제(수동으로)
     prior2026: z.record(z.string().regex(/^\d{4}$/), amount.refine((v) => v >= 0)).optional(), // 팀별 2026 추정실적 입력(부서코드 → 연 금액)
