@@ -27,6 +27,8 @@ export function BudgetOverview({ year, prevYear, departments, hidden, prior2026,
   const months = MONTHS.map((_, m) => perDept.reduce((t, d) => t + d.months[m], 0));
   const total = sum(months);
   const total2026 = included.reduce((t, d) => t + (prior2026[d.code] || 0), 0); // 2026 추정 연 합(합산 부서)
+  const closed = departments.filter((d) => d.closed).length; // 저장은 실시간이라 마감 기준으로 센다
+  const accountNames = new Set(departments.flatMap((d) => d.accounts.map((a) => a.name)));
   // 합산 제외(전체 예산 미포함) 계정과목 — 안내용. 합산 대상 부서에서 뺀 연간 금액도 모은다
   const budgetExcludedNames = [...new Set(included.flatMap((d) => d.accounts.filter((a) => hiddenInBudget(hidden, a.name)).map((a) => a.name)))];
   const budgetExcludedTotal = included.reduce((t, d) => t + d.accounts.filter((a) => hiddenInBudget(hidden, a.name)).reduce((s, a) => s + sum(accountMonths(a)), 0), 0);
@@ -74,11 +76,13 @@ export function BudgetOverview({ year, prevYear, departments, hidden, prior2026,
           </button>
         </div>
       </div>
-      <div className="cards">
+      <div className="cards six">
         <StatCard label="전체 연간 예산" value={money(total)} note={`${included.length}개 부서 합계${excludedNames ? ` · ${excludedNames} 제외` : ""}${budgetExcludedNames.length ? ` · 합산 제외 계정 ${budgetExcludedNames.length}개` : ""}`} />
         <StatCard label="월평균 예산" value={money(total / 12)} note="연간 예산 ÷ 12개월" />
         <StatCard label={`${prevYear}년 예상 실적`} value={total2026 ? money(total2026) : "—"} note={`${prevYear} 1~9월 확정분 ÷9×12 추정`} />
         <StatCard label={`${prevYear} 대비 증감률`} value={total2026 ? percent(pctChange(total, total2026)) : "—"} unit="" note={`${year} 예산 vs ${prevYear} 예상 실적`} />
+        <StatCard label="자료 마감 부서" value={`${closed} / ${departments.length}`} unit="개" note={closed === departments.length ? "모든 부서 마감" : `마감 전 ${departments.length - closed}개 부서`} />
+        <StatCard label="예산 계정" value={accountNames.size} unit="개" note="전체 부서 계정 기준" />
       </div>
       <div className="grid-2">
         <section className="panel">
