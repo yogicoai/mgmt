@@ -255,11 +255,6 @@ main.page { max-width: 2240px; margin: 0 auto; padding: 24px 18px 60px; }
 .cards.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .cards.five .card { padding: 18px 16px; }
 .cards.five .card .value { font-size: clamp(19px, 1.55vw, 26px); white-space: nowrap; word-break: normal; }
-/* 여섯 장 한 줄 — 두 줄로 안 넘기게 칸·글자를 좁힌다(요청) */
-.cards.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.cards.six .card { padding: 16px 12px; }
-.cards.six .card small { white-space: nowrap; }
-.cards.six .card .value { font-size: clamp(15px, 1.1vw, 20px); white-space: nowrap; word-break: normal; }
 /* 여섯 장 — 3열씩 두 줄(3/3) */
 .cards.cards-3col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
@@ -590,7 +585,7 @@ table.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbi
   .chart svg { min-width: 620px; }
 }
 @media (max-width: 520px) {
-  .cards, .cards.five, .cards.cards-3col, .cards.six { grid-template-columns: 1fr; gap: 10px; }
+  .cards, .cards.five, .cards.cards-3col { grid-template-columns: 1fr; gap: 10px; }
   .card .value { word-break: keep-all; }
 }
 @media print {
