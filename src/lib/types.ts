@@ -149,7 +149,8 @@ export interface RevenuePlan {
   year: number;
   fees: FeeRow[];
   cogs: FeeRow[]; // 매출원가(제품·상품) — 경영지원 입력, 손익 탭에서 사용
-  cogsRate?: number | null; // 원가율(0~1). 넣으면 매출원가 = 매출액 × 원가율로 자동 계산(제품·상품 수동입력 대신). null/없음 = 수동
+  cogsRate?: number | null; // (사업개발 ON) 원가율(0~1). 넣으면 매출원가 = 매출액 × 원가율로 자동 계산(제품·상품 수동입력 대신). null/없음 = 수동
+  cogsRateOff?: number | null; // 사업개발(BC) OFF일 때 원가율(0~1) — 없으면 cogsRate(ON 값) 사용
   prior2026?: Record<string, number>; // 팀(부서코드)별 2026 추정실적 — 경영지원이 손익 탭에서 입력(없는 부서는 템플릿 9개월 자동 추정)
   pnl2026?: Record<string, number>; // 손익 기준 예산안 2026(전년) 열 수정값 — 경영지원이 항목명(계정/매출액 등)별로 덮어쓴 값. 없으면 원본 손익표(pnlPrior) 사용
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>; // 부서별 상단 카드 수정(경영지원) — 부서코드 → 카드키(annual/monthly/inputCount/change/status) → {라벨, 값, 설명, accounts(연간 예산 합산 계정명들; 없으면 전 계정), negate(대비 음수 표시)}. 비면 자동

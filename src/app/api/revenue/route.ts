@@ -42,6 +42,7 @@ export const PATCH = handle(async (request: Request) => {
     ...(body.fees ? { fees: body.fees } : {}),
     ...(body.cogs ? { cogs: body.cogs } : {}),
     ...(body.cogsRate !== undefined ? { cogsRate: body.cogsRate } : {}),
+    ...(body.cogsRateOff !== undefined ? { cogsRateOff: body.cogsRateOff } : {}),
     ...(body.prior2026 ? { prior2026: body.prior2026 } : {}),
     ...(body.pnl2026 ? { pnl2026: body.pnl2026 } : {}),
     ...(body.sgaCompare ? { sgaCompare: body.sgaCompare } : {}),

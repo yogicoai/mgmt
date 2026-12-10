@@ -60,7 +60,8 @@ export const planPatchSchema = z
     revision: z.number().int().min(0),
     fees: feeRows.optional(), // 수수료 — 음수 허용
     cogs: planRows.optional(),
-    cogsRate: z.number().min(0).max(1).nullable().optional(), // 원가율(0~1), null = 해제(수동으로)
+    cogsRate: z.number().min(0).max(1).nullable().optional(), // (사업개발 ON) 원가율(0~1), null = 해제(수동으로)
+    cogsRateOff: z.number().min(0).max(1).nullable().optional(), // 사업개발(BC) OFF 원가율(0~1), null = 해제
     prior2026: z.record(z.string().regex(/^\d{4}$/), amount.refine((v) => v >= 0)).optional(), // 팀별 2026 추정실적 입력(부서코드 → 연 금액)
     pnl2026: z.record(z.string().min(1).max(100), amount).optional(), // 손익 기준 예산안 2026 열 수정(항목명 → 금액, 영업손익 등 음수 허용)
     sgaCompare: z
@@ -74,4 +75,4 @@ export const planPatchSchema = z
     rowHidden: z.record(yearKey, z.array(z.string().max(60)).max(80)).optional(), // 삭제한 줄(연도별)
     deptOrder: z.array(z.string().regex(/^\d{4}$/)).max(30).optional(), // 부서별 월별 목표매출의 부서 순서
   })
-  .refine((v) => v.fees || v.cogs || v.cogsRate !== undefined || v.prior2026 || v.pnl2026 || v.sgaCompare || v.bizDevOff || v.deptOff || v.erpOverride !== undefined || v.rowOrder || v.rowLabels || v.rowHidden || v.deptOrder, "저장할 내용이 없습니다.");
+  .refine((v) => v.fees || v.cogs || v.cogsRate !== undefined || v.cogsRateOff !== undefined || v.prior2026 || v.pnl2026 || v.sgaCompare || v.bizDevOff || v.deptOff || v.erpOverride !== undefined || v.rowOrder || v.rowLabels || v.rowHidden || v.deptOrder, "저장할 내용이 없습니다.");

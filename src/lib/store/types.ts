@@ -11,6 +11,7 @@ export interface PlanPatch {
   fees?: FeeRow[];
   cogs?: FeeRow[];
   cogsRate?: number | null;
+  cogsRateOff?: number | null; // 사업개발(BC) OFF 원가율
   prior2026?: Record<string, number>;
   pnl2026?: Record<string, number>;
   cardOverrides?: Record<string, Record<string, DeptCardOverride>>;

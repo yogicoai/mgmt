@@ -315,9 +315,14 @@ export function PnlOverview({
   const sensitive = useSensitiveAccess({ isAdmin: viewer.isAdmin, master: viewer.master });
   const [unlocking, setUnlocking] = useState(false);
 
-  // 원가율(매출원가 = 매출액 × 원가율) — 경영지원만. 적용하면 저장되어 모두에게 반영
+  // 원가율(매출원가 = 매출액 × 원가율) — 경영지원만. 사업개발 ON/OFF마다 각각 고정(ON=cogsRate, OFF=cogsRateOff). 적용하면 저장되어 모두에게 반영
   const { notify } = useUi();
-  const [rateText, setRateText] = useState(plan.cogsRate != null ? String(+(plan.cogsRate * 100).toFixed(2)) : "");
+  const activeRate = bcOn ? (plan.cogsRate ?? null) : (plan.cogsRateOff ?? plan.cogsRate ?? null); // 현재 토글에서 쓰는 원가율. OFF는 cogsRateOff(없으면 ON값)
+  const [rateText, setRateText] = useState(activeRate != null ? String(+(activeRate * 100).toFixed(10)) : "");
+  useEffect(() => {
+    const r = bcOn ? (plan.cogsRate ?? null) : (plan.cogsRateOff ?? plan.cogsRate ?? null);
+    setRateText(r != null ? String(+(r * 100).toFixed(10)) : ""); // ON/OFF 전환·저장 시 해당 버전 값으로
+  }, [bcOn, plan.cogsRate, plan.cogsRateOff]);
   const [savingRate, setSavingRate] = useState(false);
   // 2026(전년) 손익 열 전체 수정 — 경영지원만. [2026년 예산 수정] → 열 전체 입력칸 → 저장
   const [editing2026, setEditing2026] = useState(false);
@@ -326,9 +331,11 @@ export function PnlOverview({
   const saveRate = async (rate: number | null) => {
     setSavingRate(true);
     try {
-      const { plan: next } = await api<{ plan: RevenuePlan }>("/api/revenue", { method: "PATCH", body: JSON.stringify({ revision: plan.revision, cogsRate: rate }) });
+      const field = bcOn ? "cogsRate" : "cogsRateOff"; // ON/OFF 각각 저장
+      const { plan: next } = await api<{ plan: RevenuePlan }>("/api/revenue", { method: "PATCH", body: JSON.stringify({ revision: plan.revision, [field]: rate }) });
       onPlanSaved(next);
-      notify(rate == null ? "원가율을 해제했습니다 — 제품·상품 매출원가 수동 입력을 씁니다." : `원가율 ${+(rate * 100).toFixed(2)}%를 적용했습니다.`);
+      const ver = bcOn ? "사업개발 ON" : "사업개발 OFF";
+      notify(rate == null ? `${ver} 원가율을 해제했습니다 — 제품·상품 매출원가 수동 입력을 씁니다.` : `${ver} 원가율 ${+(rate * 100).toFixed(4)}%를 적용했습니다.`);
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e), true);
     } finally {
@@ -349,7 +356,7 @@ export function PnlOverview({
     const { values } = channelTotals(departments, channels);
     const revenue = revenueMetrics(values, plan.fees, plan.erpOverride).net;
     // 원가율이 있으면 매출원가 = 매출액 × 원가율(월별 자동), 없으면 제품·상품 수동입력 합
-    const rate = plan.cogsRate ?? null;
+    const rate = bcOn ? (plan.cogsRate ?? null) : (plan.cogsRateOff ?? plan.cogsRate ?? null); // 사업개발 ON/OFF별 원가율
     const cogs = rate != null ? revenue.map((v) => Math.round(v * rate)) : MONTHS.map((_, m) => plan.cogs.reduce((s, r) => s + (r.values[m] || 0), 0));
     const gross = revenue.map((v, m) => v - cogs[m]);
     // 계정과목 노출의 ‘2027 손익’ 칸에서 미포함한 계정은 판관비 합계·표에서 모두 뺀다(물류처럼 — 금액이 있어도 제외)
@@ -371,7 +378,7 @@ export function PnlOverview({
       { label: "Ⅳ.판매비와관리비", months: sga, prior: priorOf("Ⅳ.판매비와관리비"), kind: "head", editKey: "Ⅳ.판매비와관리비" },
       { label: "Ⅴ.영업손익", months: operating, prior: priorOf("Ⅴ.영업손익"), kind: "result", editKey: "Ⅴ.영업손익" },
     ];
-  }, [departments, channels, plan, pnlPrior, hidden]); // priorOf 는 pnlPrior 로만 결정된다
+  }, [departments, channels, plan, pnlPrior, hidden, bcOn]); // priorOf 는 pnlPrior 로만 결정된다 · bcOn: 원가율 ON/OFF 반영
 
   const get = (label: string) => rows.find((r) => r.label === label)!;
   const total = (label: string) => sum(get(label).months);
@@ -379,7 +386,7 @@ export function PnlOverview({
   const grossTotal = total("Ⅲ.매출총이익");
   const sgaTotal = total("Ⅳ.판매비와관리비");
   const opTotal = total("Ⅴ.영업손익");
-  const cogsEmpty = plan.cogsRate == null && total("Ⅱ.매출원가") === 0; // 원가율 적용 중이면 '미입력' 안내 안 함
+  const cogsEmpty = activeRate == null && total("Ⅱ.매출원가") === 0; // 원가율 적용 중이면 '미입력' 안내 안 함
   const change = (now: number, before: number | null) => (before === null || before === 0 ? null : (now - before) / Math.abs(before));
 
   // [2026년 예산 수정] — 현재 보이는(가려지지 않은) 2026 값을 입력칸에 채우고 수정 모드로
@@ -536,8 +543,8 @@ export function PnlOverview({
                   </button>
                 </>
               )}
-            <span className="cogs-rate" title="매출원가 = 매출액 × 원가율로 자동 계산됩니다. 비우고 [해제]하면 제품·상품 매출원가 수동 입력을 씁니다.">
-              원가율
+            <span className="cogs-rate" title="매출원가 = 매출액 × 원가율로 자동 계산됩니다. 사업개발 ON/OFF마다 원가율이 각각 저장됩니다(지금은 해당 토글 값 수정). 비우고 [해제]하면 제품·상품 매출원가 수동 입력을 씁니다.">
+              원가율 <b style={{ fontWeight: 800 }}>{bcOn ? "(사업개발 ON)" : "(사업개발 OFF)"}</b>
               <input
                 type="number"
                 inputMode="decimal"
@@ -557,7 +564,7 @@ export function PnlOverview({
               <button type="button" className="primary" disabled={savingRate} onClick={applyRate}>
                 적용
               </button>
-              {plan.cogsRate != null && (
+              {activeRate != null && (
                 <button type="button" disabled={savingRate} onClick={() => { setRateText(""); void saveRate(null); }}>
                   해제
                 </button>
